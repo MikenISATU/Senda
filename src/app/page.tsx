@@ -20,6 +20,7 @@ const STEPS = [
 
 const ROADMAP = [
   { when: "Done", title: "Build", body: "Wallet, feed, tips, paid posts and safe job payments." },
+  { when: "New", title: "Prices and milestones", body: "Live market prices from Reflector, and jobs paid part by part through Trustless Work." },
   { when: "Now", title: "Testnet", body: "Open preview with free test money. Try it and tell us what you think." },
   { when: "Next", title: "Review and launch", body: "Independent safety and legal checks, then real payments step by step." },
   { when: "Later", title: "Mobile app", body: "Senda in your pocket, on iPhone and Android." },
@@ -107,12 +108,12 @@ export default function Landing() {
           <div className={`${WRAP} py-20 md:py-28`}>
             <h2 id="roadmap-h" className="text-4xl font-semibold md:text-5xl">Roadmap</h2>
             <p className="mt-3 text-lg text-white/70">We're in testnet now.</p>
-            <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {ROADMAP.map((r) => {
                 const now = r.when === "Now";
                 return (
                   <li key={r.title} aria-current={now ? "step" : undefined} className={`rounded-[var(--radius-sheet)] p-6 ${now ? "bg-mint text-ink" : "bg-ink-2"}`}>
-                    <span className={`text-xs font-bold uppercase tracking-widest ${now ? "text-ink/70" : r.when === "Done" ? "text-mint" : "text-white/50"}`}>
+                    <span className={`text-xs font-bold uppercase tracking-widest ${now ? "text-ink/70" : r.when === "Done" || r.when === "New" ? "text-mint" : "text-white/50"}`}>
                       {now && <span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-ink align-middle" />}{r.when}
                     </span>
                     <h3 className="mt-6 text-2xl font-semibold">{r.title}</h3>

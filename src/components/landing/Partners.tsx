@@ -1,4 +1,4 @@
-/** Partner strip that loops left to right. Stellar, Supabase and Vercel marks via simple-icons; Privy and Web3 Iloilo as wordmarks. */
+/** Partner strip that loops left to right. Stellar, Supabase and Vercel marks via simple-icons; the rest are shown by name. */
 
 function StellarMark() {
   return (
@@ -28,6 +28,8 @@ const ITEMS = [
   { name: "Stellar", note: "Network", mark: <StellarMark />, word: "font-sans font-medium" },
   { name: "Supabase", note: "Database", mark: <SupabaseMark />, word: "font-sans font-medium" },
   { name: "Privy", note: "Sign-in", mark: null, word: "font-display font-bold" },
+  { name: "Reflector", note: "Prices", mark: null, word: "font-display font-bold" },
+  { name: "Trustless Work", note: "Milestone payments", mark: null, word: "font-display font-bold" },
   { name: "Vercel", note: "Hosting", mark: <VercelMark />, word: "font-sans font-semibold" },
   { name: "Web3 Iloilo", note: "Community", mark: null, word: "font-display font-bold" },
 ];
