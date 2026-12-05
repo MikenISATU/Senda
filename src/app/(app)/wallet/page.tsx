@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowDownLeft, ArrowDownUp, ArrowUpRight, Copy, ExternalLink, Repeat } from "lucide-react";
+import { ArrowDownLeft, ArrowDownUp, ArrowUpRight, Copy, Repeat } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { PageHeader } from "@/components/app/AppShell";
 import { FaucetPanel } from "@/components/app/FaucetPanel";
-import { FiatValue, PriceSource } from "@/components/app/FiatValue";
+import { FiatValue } from "@/components/app/FiatValue";
+import { WalletCard, type WalletAction, type WalletData } from "@/components/app/WalletCard";
 import { RecipientInput } from "@/components/app/RecipientInput";
 import { Amount, Empty, Notice, shortAddr, timeAgo } from "@/components/ui/bits";
 import { ListSkeleton, Skeleton } from "@/components/ui/Loading";
@@ -15,7 +16,7 @@ import { useSession } from "@/lib/client/session";
 import type { PreparedIntent } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 
-type W = { address: string; balances: { exists: boolean; xlm: string; usdc: string | null; xlmAvailable: string }; network: string; explorer: string };
+type W = WalletData;
 type H = { items: { id: string; txHash: string; createdAt: string; direction: "in" | "out"; asset: string; amount: string; counterparty: string | null; counterpartyUsername: string | null; explorerUrl: string; type: string; paid?: string }[]; next: string | null };
 
 /** How many activity rows show at first, and how many each "Show more" adds. */
@@ -55,36 +56,18 @@ export default function WalletPage() {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const b = w.data?.balances;
+  /** The buttons on the balance card jump to the matching part of this page. */
+  function go(a: WalletAction) {
+    if (a !== "faucet") setTab(a);
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => document.getElementById(a === "faucet" ? "faucet" : "receive")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
+  }
 
   return (
     <div className="mx-auto w-full max-w-[920px] px-4 md:px-6">
       <PageHeader flush title="Wallet" />
       {w.error && <Notice tone="danger">{(w.error as Error).message}</Notice>}
-      <section aria-label="Balances" className="hero-card relative overflow-hidden rounded-[1.75rem] p-6 md:p-8">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-snow/10 blur-3xl" />
-        <div className="relative">
-        {!b ? <div role="status" className="grid gap-5 sm:grid-cols-2"><span className="sr-only">Loading your balance</span><div className="space-y-2"><Skeleton className="h-4 w-28 opacity-40" /><Skeleton className="h-10 w-40 opacity-40" /></div><div className="space-y-2"><Skeleton className="h-4 w-16 opacity-40" /><Skeleton className="h-10 w-40 opacity-40" /></div></div> : (
-          <>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <p className="text-sm text-snow/70">Dollars (USDC)</p>
-                <p className="font-display text-4xl font-semibold"><Amount value={b.usdc ?? "0"} decimals={2} /></p>
-                {b.usdc === null ? <p className="text-sm text-snow/70">Not turned on yet</p> : <p className="text-sm text-snow/70"><FiatValue asset="USDC" amount={b.usdc} hideUsdForUsdc /></p>}
-              </div>
-              <div>
-                <p className="text-sm text-snow/70">XLM</p>
-                <p className="font-display text-4xl font-semibold"><Amount value={b.xlm} decimals={2} /></p>
-                <p className="text-sm text-snow/70"><Amount value={b.xlmAvailable} decimals={2} /> available<FiatValue asset="XLM" amount={b.xlm} className="before:mx-1.5 before:content-['·']" /></p>
-              </div>
-            </div>
-            <p className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-snow/80">
-              <a href={w.data?.explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-snow hover:underline">See the public record <ExternalLink size={13} aria-hidden /></a>
-              <PriceSource />
-            </p>
-          </>
-        )}
-        </div>
-      </section>
+      <WalletCard data={w.data} showFaucet={!!config?.faucetEnabled} onAction={go} />
 
       <section id="receive" className="sheet mt-4 scroll-mt-24 rounded-3xl p-5 md:p-6" aria-label="Send or receive">
         <div role="tablist" className="mb-4 flex gap-1">
