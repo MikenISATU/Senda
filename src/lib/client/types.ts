@@ -6,6 +6,7 @@ export type PublicConfig = {
   network: "testnet" | "mainnet"; faucetEnabled: boolean; escrowConfigured: boolean; platformFeeBps: number; sendFeeBps: number; targetAprDisplay: number;
   earn: { enabled: boolean; experimental: boolean; reason: string | null };
   realtime: boolean;
+  prices: boolean; milestonesConfigured: boolean;
 };
 export type Summary = { title: string; lines: { label: string; value: string }[]; network: string; feeNote: string };
 export type PreparedIntent = { intentId: string; hash: string; expiresAt: string; summary: Summary; signer: string };

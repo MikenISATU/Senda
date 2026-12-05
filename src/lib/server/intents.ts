@@ -6,9 +6,10 @@ import type { Caller } from "./auth";
 import { conflict, forbidden, HttpError, notFound } from "./http";
 import { db, must } from "./supabase";
 import { onConfirmed, onFailed } from "./effects";
+import { submitTrustless } from "./trustless";
 
 export type IntentKind =
-  | "payment" | "tip" | "purchase" | "trustline" | "escrow_fund" | "escrow_action" | "earn_supply" | "earn_withdraw" | "fee_distribute";
+  | "payment" | "tip" | "purchase" | "trustline" | "escrow_fund" | "escrow_action" | "earn_supply" | "earn_withdraw" | "fee_distribute" | "milestone_escrow";
 export type Provider = "stellar" | "soroban";
 
 export type Summary = {
@@ -116,7 +117,10 @@ export async function submitIntent(caller: Caller, intentId: string, signatureHe
 
   let result: SubmitResult;
   try {
-    if (intent.provider === "soroban") {
+    if (intent.kind === "milestone_escrow") {
+      // Built by Trustless Work: submitted its way, confirmed on Stellar by hash.
+      result = await submitTrustless(signed);
+    } else if (intent.provider === "soroban") {
       result = await submitSoroban(signed);
     } else {
       result = await submitClassic(signed);

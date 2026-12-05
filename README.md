@@ -10,6 +10,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 - [Architecture](#architecture)
 - [Where the money goes](#where-the-money-goes)
 - [Smart contracts](#smart-contracts)
+- [Stellar ecosystem tools](#stellar-ecosystem-tools)
 - [Wallets](#wallets)
 - [Deployment record](#deployment-record)
 - [Run it yourself](#run-it-yourself)
@@ -28,6 +29,8 @@ It runs on the Stellar test network today. Balances are free test money with no 
 | Tip a post | The creator is paid straight away. |
 | Sell a post | Mark a post as Premium and set your own price in USDC. The post stays visible to everyone; buyers become owners. Bidding is planned for later. |
 | Hire someone | You lock the payment before work starts. It is released when you approve the work, refunded if the deadline passes with nothing delivered, or split by a mediator if you disagree. |
+| Hire by milestone | Split a job into parts, each with its own amount. You lock the total once, then approve and pay each part as it is delivered. A disagreement freezes only that part. Held by a [Trustless Work](https://www.trustlesswork.com) escrow. |
+| See what it is worth | Balances, amounts and swaps show their value at the market price, in dollars or another currency you pick. Prices come from the [Reflector](https://reflector.network) oracle. |
 
 Every payment follows the same steps:
 
@@ -52,12 +55,20 @@ flowchart TD
     S -->|"profiles, posts, chats,<br/>jobs, payment records"| D[("Supabase<br/>database and file storage")]
     S -->|"job payments"| J
     S -->|"sends, tips,<br/>post sales"| F
+    S -->|"reads market prices"| O
+    S <-->|"milestone jobs: asks for each<br/>transaction, unsigned"| TW["Trustless Work API"]
+    S -->|"milestone payments,<br/>after Senda checks them"| M
 
     subgraph N["Stellar testnet"]
         J["job_escrow contract<br/>holds job payments"]
         F["fee_splitter contract<br/>pays people and splits the fee"]
         J -->|"job fee"| F
+        O["Reflector oracle<br/>market prices"]
+        M["Trustless Work escrow<br/>one per milestone job"]
     end
+
+    M -->|"milestone approved"| FL
+    M -->|"dispute split"| CL
 
     J -->|"work approved"| FL["Freelancer's wallet"]
     J -->|"refund or dispute split"| CL["Client's wallet"]
@@ -76,6 +87,8 @@ What each part does:
 | Supabase | Stores profiles, posts, messages, jobs and payment records, plus uploaded photos. |
 | `fee_splitter` | Pays the recipient and splits Senda's fee between treasury and community in one step. |
 | `job_escrow` | Holds a job payment until the work is approved, refunded or settled. |
+| Reflector oracle | Publishes market prices on Stellar every 5 minutes. Senda only reads it. |
+| Trustless Work | Builds the escrow transactions for milestone jobs and runs the escrow contract that holds the money. It never signs anything. |
 | Scheduled check | Re-checks pending payments and pays out collected job fees. |
 
 A payment, step by step:
@@ -132,6 +145,8 @@ Job fees take one extra step: the job escrow sends its fee to the fee contract, 
 
 The fee rates and the two recipient wallets are stored in the contract, so anyone can read them and no payment request can change them.
 
+Milestone jobs charge the same 2.5% on each payout. That fee is taken by the Trustless Work escrow and paid to the treasury wallet in the same transaction as the payout. It does not pass through `fee_splitter`, so it is not split 80/20 on-chain.
+
 ## Smart contracts
 
 Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`contracts/`](contracts/).
@@ -165,7 +180,72 @@ An experimental savings vault. It is deployed on testnet but switched off in the
 
 45 contract tests, including property tests that check money is never created or lost: `fee_splitter` 13, `job_escrow` 23, `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
 
-`pnpm test:live` runs every payment and job step on testnet using the same server code the app uses: send, tip, buying a Premium post, and a job that is funded, delivered, revised, approved, refunded, cancelled, settled by agreement and ruled on by the mediator, in both XLM and USDC. The latest run is in [`ops/deployer/manifests/live-check-2026-11-14.txt`](ops/deployer/manifests/live-check-2026-11-14.txt).
+`pnpm test:live` runs every payment and job step on testnet using the same server code the app uses: send, tip, buying a Premium post, and a job that is funded, delivered, revised, approved, refunded, cancelled, settled by agreement and ruled on by the mediator, in both XLM and USDC. It also reads live prices from Reflector and, with a Trustless Work API key, runs a whole milestone job. The latest run is in [`ops/deployer/manifests/live-check-2026-11-14.txt`](ops/deployer/manifests/live-check-2026-11-14.txt).
+
+## Stellar ecosystem tools
+
+Senda builds on two tools from the Stellar ecosystem instead of rebuilding them.
+
+### Reflector (price oracle)
+
+[Reflector](https://reflector.network) publishes market prices on Stellar. Senda reads two of its public testnet feeds, both priced in US dollars and updated every 5 minutes:
+
+| Feed | Contract | Used for |
+|---|---|---|
+| Crypto prices | [`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) | What XLM and USDC are worth |
+| Exchange rates | [`CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) | Showing values in other currencies |
+
+Where it shows up:
+
+- **Wallet.** Each balance shows its value, and you choose the currency.
+- **Send and post a job.** The amount you type shows its value as you type.
+- **Swap.** The exchange price is shown next to the market price, on the form and again on the review screen. A swap more than 3% worse than the market price gets a clear warning before you approve it.
+
+How it is built ([`src/lib/server/oracle.ts`](src/lib/server/oracle.ts)):
+
+- Reads are contract simulations (`lastprice`, `decimals`, `assets`). Nothing is signed or submitted, and it costs nothing.
+- The list of currencies comes from the oracle itself, so a new currency appears in Senda as soon as Reflector lists it. On testnet today that is EUR, GBP, CHF, CAD, MXN, ARS, BRL and THB. The Philippine peso is not on the testnet feed yet.
+- Prices older than 30 minutes are never shown. If the oracle cannot be read, the estimates disappear and every payment still works.
+- Prices are estimates for display. They never change how much is sent or received.
+
+### Trustless Work (milestone escrow)
+
+[Trustless Work](https://www.trustlesswork.com) is escrow-as-a-service on Stellar. Senda uses its multi-release escrow for milestone jobs, next to Senda's own `job_escrow` for single-payment jobs.
+
+| Step | Who signs | What happens |
+|---|---|---|
+| Create the escrow | Client | A new escrow contract is deployed for the job. No money moves. |
+| Lock the payment | Client | The total of all milestones moves from the client's wallet into the escrow. |
+| Mark as delivered | Freelancer | Records a note or link for one milestone. |
+| Approve and pay | Client | Pays one milestone to the freelancer, minus the fee. |
+| Dispute | Client or freelancer | Freezes one milestone. The others carry on. |
+| Settle dispute | Senda's mediator wallet | Splits the frozen milestone between the two sides. |
+
+Roles on each escrow:
+
+| Trustless Work role | Who holds it |
+|---|---|
+| Approver and release signer | The client |
+| Service provider and receiver | The freelancer |
+| Platform (receives the fee) | Senda's treasury wallet |
+| Dispute resolver | Senda's mediator wallet |
+| Admin | A separate Senda wallet. Trustless Work requires the admin to hold no other role. |
+
+How it is built ([`src/lib/server/trustless.ts`](src/lib/server/trustless.ts)):
+
+- Trustless Work builds each transaction and returns it unsigned. It never signs for anyone, and neither does Senda.
+- **Senda checks every one of those transactions before showing it for signing.** It must come from the person's own wallet, be a single contract call with a normal fee, and target this job's escrow. The signature may authorize no token movement at all, with one exception: locking the payment must be exactly one USDC transfer, of the agreed total, from the client's wallet into this job's escrow. Anything else is refused and never reaches the wallet. This guard has its own tests in [`tests/unit/trustless-guard.test.ts`](tests/unit/trustless-guard.test.ts).
+- The person then signs through the same review screen as every other Senda payment, and the result is confirmed on Stellar itself before the app shows it as done.
+- The escrow is read back and compared with the job. If the people, the amounts or the milestones differ from what was agreed, Senda refuses to use it.
+- The API key is a server secret. It is never sent to the browser.
+
+Things to know:
+
+- Milestone jobs are paid in USDC.
+- Senda holds the admin and dispute resolver roles. Neither can approve a milestone, release money or receive it. The admin can change an escrow's settings, so it should become a multi-signature wallet before real money.
+- A milestone job has no automatic refund at the deadline. If nothing is delivered, the client opens a dispute and the mediator settles it.
+- This runs on Trustless Work's v2 API, which is on Stellar testnet.
+- Live check: `pnpm test:live` runs a whole milestone job on testnet (create, lock, deliver, approve and pay, dispute) once a Trustless Work API key is set. See [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md).
 
 ## Wallets
 
@@ -228,6 +308,8 @@ pnpm dev                       # http://localhost:3000
 
 In Supabase, run `supabase/RUN_THIS_IN_SUPABASE.sql` once in the SQL Editor. The contract addresses above are already in `.env.example`.
 
+Already running Senda? Run only the newest file, `supabase/migrations/20261205000009_milestone_jobs.sql`. Reflector prices need no setup on testnet. Milestone jobs need a free Trustless Work API key in `TRUSTLESS_WORK_API_KEY`; without it the app works as before and simply does not offer milestones.
+
 Checks:
 
 ```bash
@@ -244,6 +326,7 @@ More detail: [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) for every setting, [`docs/
 ```
 src/app          pages and API routes
 src/lib/server   sign-in checks, payments, fees, job escrow, faucet (server only)
+                 oracle.ts reads Reflector prices, trustless.ts runs milestone escrows
 src/lib/stellar  amounts, network settings, transaction building
 supabase/        database tables, functions and access rules
 contracts/       fee_splitter, job_escrow, usdc_earn_vault
@@ -251,13 +334,14 @@ ops/deployer/    deploy and verify scripts, deployment records
 tests/, e2e/     app, database and browser tests
 ```
 
-Built with Next.js, Supabase, Privy and Stellar. Hosted on Vercel.
+Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Hosted on Vercel.
 
 ## Status and roadmap
 
 | Stage | What |
 |---|---|
 | Done | Wallet, feed, chat, tips, paid posts, job payments, fee contract |
+| Done | Market prices from Reflector, milestone jobs on Trustless Work |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |

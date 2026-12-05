@@ -4,6 +4,8 @@ import { env } from "@/lib/server/env";
 import { escrowContractId } from "@/lib/server/escrow";
 import { ok, route } from "@/lib/server/http";
 import { feeConfig } from "@/lib/server/fees";
+import { getPrices, oracleConfig } from "@/lib/server/oracle";
+import { twConfig, twHealth } from "@/lib/server/trustless";
 import { db } from "@/lib/server/supabase";
 import { horizon, network, sorobanRpc } from "@/lib/stellar/network";
 import { simulateRead } from "@/lib/stellar/tx";
@@ -24,6 +26,8 @@ export const GET = route(async (req: NextRequest) => {
     feeContract: !!e.SOROBAN_FEE_SPLITTER_CONTRACT_ID,
     earnEnabled: e.USDC_AUTO_EARN_ENABLED,
     cronSecret: !!e.CRON_SECRET,
+    priceOracle: (() => { try { return !!oracleConfig(); } catch { return false; } })(),
+    milestoneEscrow: (() => { try { return !!twConfig(); } catch { return false; } })(),
   };
   const user = await optionalUser(req).catch(() => null);
   const deep = process.env.NODE_ENV === "development" || user?.profile.role === "admin" || (!!e.CRON_SECRET && req.headers.get("authorization") === `Bearer ${e.CRON_SECRET}`);
@@ -53,5 +57,13 @@ export const GET = route(async (req: NextRequest) => {
       if (c.shares.reduce((n, s) => n + s.bps, 0) !== 10_000) throw new Error("Fee shares do not total 100%.");
     });
   }
+  if (present.priceOracle) {
+    await run("priceOracle", async () => {
+      const p = await getPrices(true);
+      if (!p?.usd.XLM) throw new Error("Cannot read the XLM price from Reflector.");
+      if (p.stale) throw new Error("Reflector's latest price is older than 30 minutes.");
+    });
+  }
+  if (present.milestoneEscrow) await run("milestoneEscrow", twHealth);
   return ok({ network: e.STELLAR_NETWORK, present, checks });
 });

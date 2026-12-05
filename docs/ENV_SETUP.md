@@ -38,6 +38,12 @@
 | `SOROBAN_YIELD_STRATEGY_CONTRACT_ID` | A Blend v2 pool contract id (testnet example in START_HERE section 9b). Leave blank to keep Earn off | Server | `.env.local` | Earn page shows pool utilization |
 | `EARN_ASSET_CONTRACT_ID` | The asset that pool lends. Blank = Circle USDC | Server | `.env.local` | Earn page shows the asset notice |
 | `SOROBAN_FEE_SPLITTER_CONTRACT_ID` | Prefilled with the testnet contract `CAYT5I...PG3J`. It pays recipients and splits fees (treasury 80%, community 20%); fee rates live in the contract. Blank = payments work with no Senda fee. Redeploy: START_HERE section 9 | Public id, server env | `.env.local`, Vercel | `/api/health` shows `feeContract: ok`; a tip review shows a "Senda fee" line |
+| `REFLECTOR_CRYPTO_ORACLE_CONTRACT_ID` / `REFLECTOR_FX_ORACLE_CONTRACT_ID` | Blank on testnet (uses Reflector's public testnet feeds). Mainnet: the Reflector addresses on developers.stellar.org/docs/data/oracles/oracle-providers | Public ids, server env | `.env.local`, Vercel | `/api/health` shows `priceOracle: ok`; the wallet shows a value under each balance |
+| `TRUSTLESS_WORK_API_KEY` | backoffice.trustlesswork.com > **Connect wallet** (any Stellar wallet such as Freighter, on testnet) > **API Keys** > **Generate API Key**. Copy it straight away, it is shown once | **Secret** | `.env.local`, Vercel (Sensitive) | `/api/health` shows `milestoneEscrow: ok`; Post a job offers "By milestone" |
+| `TRUSTLESS_WORK_API_URL` | Blank on testnet (defaults to `https://beta.api.trustlesswork.com`) | Server | `.env.local` | Same |
+| `TRUSTLESS_WORK_PLATFORM_ADDRESS` | Blank to use `TREASURY_PUBLIC_ADDRESS`. Receives the fee on each milestone payout; needs USDC turned on | Public address, server env | `.env.local`, Vercel | The fee arrives in that wallet after a milestone is paid |
+| `TRUSTLESS_WORK_DISPUTE_RESOLVER_ADDRESS` | Prefilled with the deployer wallet. To settle disputes inside Senda, set it to the Senda wallet address of your mediator account instead (Wallet > Receive) | Public address, server env | `.env.local`, Vercel | That account sees "Settle dispute" on a disputed milestone |
+| `TRUSTLESS_WORK_ADMIN_ADDRESS` | Prefilled with the community wallet. Must differ from the two above | Public address, server env | `.env.local`, Vercel | `/api/health` shows `milestoneEscrow: ok` |
 | `TREASURY_PUBLIC_ADDRESS` | `stellar keys address senda-faucet` (START_HERE section 8) | Public address, server env | `.env.local`, Vercel | Admin page shows treasury balances |
 | `FAUCET_TREASURY_SECRET` | `stellar keys show senda-faucet` (testnet-only key you created for this) | **Secret** | `.env.local`, Vercel (Sensitive) | Wallet > Test funds > claim USDC succeeds with a tx link |
 | `USDC_AUTO_EARN_ENABLED` | `false` until you configure a pool and accept the risks | Server | `.env.local` | Earn page explains why it is off |
@@ -50,7 +56,7 @@
 
 ## Verify everything at once
 
-With `pnpm dev` running, open **http://localhost:3000/api/health**. In development it runs live checks and prints `ok` or the exact error for: network, Supabase, Horizon, Soroban RPC, the job escrow contract and the fee contract. In production the same deep check needs an admin login or `Authorization: Bearer <CRON_SECRET>`.
+With `pnpm dev` running, open **http://localhost:3000/api/health**. In development it runs live checks and prints `ok` or the exact error for: network, Supabase, Horizon, Soroban RPC, the job escrow contract, the fee contract, the Reflector price oracle and the Trustless Work API key. In production the same deep check needs an admin login or `Authorization: Bearer <CRON_SECRET>`.
 
 ## Deployer secrets are separate
 

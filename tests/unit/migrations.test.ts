@@ -81,6 +81,30 @@ describe("supabase migrations", () => {
   });
 });
 
+describe("milestone jobs", () => {
+  it("keeps milestones and their escrow server-only, and allows the new signed step", async () => {
+    const db = await freshDb();
+    await db.exec(`insert into profiles (id, username) values ('${A}','alice');
+      insert into jobs (id, client_id, title, description, budget, asset, deadline, escrow_provider) values ('00000000-0000-0000-0000-0000000000f1','${A}','Logo design','Three logo concepts and a final file',300,'USDC', now() + interval '7 days','trustless_work');
+      insert into job_milestones (job_id, idx, description, amount) values ('00000000-0000-0000-0000-0000000000f1',0,'Concepts',100),('00000000-0000-0000-0000-0000000000f1',1,'Final files',200);
+      insert into tw_escrows (job_id, client_address, freelancer_address, amount) values ('00000000-0000-0000-0000-0000000000f1','GA','GB',300);
+      insert into tx_intents (profile_id, kind, provider, network, source_address, tx_hash, xdr, expires_at) values ('${A}','milestone_escrow','soroban','testnet','G','h9','X', now());`);
+    expect((await db.query<{ p: string }>("select escrow_provider p from jobs")).rows[0].p).toBe("trustless_work");
+    await expect(db.exec(`update jobs set escrow_provider = 'someone_else'`)).rejects.toThrow();
+    await expect(db.exec(`insert into job_milestones (job_id, idx, description, amount) values ('00000000-0000-0000-0000-0000000000f1',2,'Free work',0)`)).rejects.toThrow();
+    await expect(db.exec(`update tw_escrows set contract_id = 'not-a-contract'`)).rejects.toThrow();
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${A}"}', false);`);
+    await expect(db.query("select * from job_milestones")).rejects.toThrow(/permission denied/);
+    await expect(db.query("select * from tw_escrows")).rejects.toThrow(/permission denied/);
+  });
+
+  it("can be run twice without errors", async () => {
+    const db = await freshDb();
+    await db.exec(readFileSync("supabase/migrations/20261205000009_milestone_jobs.sql", "utf8"));
+    expect((await db.query<{ p: string }>("select column_default p from information_schema.columns where table_name = 'jobs' and column_name = 'escrow_provider'")).rows[0].p).toContain("senda");
+  });
+});
+
 describe("review fixes", () => {
   it("hides tx XDR and Privy wallet ids from clients", async () => {
     const db = await freshDb();

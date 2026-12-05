@@ -44,6 +44,17 @@ const schema = z.object({
   EARN_ASSET_CONTRACT_ID: optional,
   TREASURY_PUBLIC_ADDRESS: optional,
 
+  // Reflector price oracle. Blank on testnet uses Reflector's public testnet feeds.
+  REFLECTOR_CRYPTO_ORACLE_CONTRACT_ID: optional,
+  REFLECTOR_FX_ORACLE_CONTRACT_ID: optional,
+
+  // Trustless Work escrow API, used for milestone jobs. The key is a secret.
+  TRUSTLESS_WORK_API_URL: optional,
+  TRUSTLESS_WORK_API_KEY: optional,
+  TRUSTLESS_WORK_PLATFORM_ADDRESS: optional,
+  TRUSTLESS_WORK_DISPUTE_RESOLVER_ADDRESS: optional,
+  TRUSTLESS_WORK_ADMIN_ADDRESS: optional,
+
   USDC_AUTO_EARN_ENABLED: bool(false),
   EARN_VAULT_AUDITED: bool(false),
   USDC_TARGET_APR_DISPLAY: num(0.05),

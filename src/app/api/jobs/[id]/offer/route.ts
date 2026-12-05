@@ -16,6 +16,8 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
   if (job.status !== "DRAFT") throw bad("An offer is already pending or the job has moved on.");
   if (b.freelancerId === c.profile.id) throw bad("You cannot hire yourself.");
   if (toStroops(b.amount) <= 0n) throw bad("Amount must be positive.");
+  // A milestone job is offered at the total of its milestones, which were fixed when it was posted.
+  if ((job as { escrow_provider?: string }).escrow_provider === "trustless_work" && toStroops(b.amount) !== toStroops(Number(job.budget).toFixed(7))) throw bad("A milestone job is offered at the total of its milestones.");
   if (new Date(b.deadline).getTime() < Date.now() + 3600_000) throw bad("Deadline must be at least 1 hour away.");
   if (!(await walletOf(b.freelancerId))) throw bad("That freelancer has no wallet yet.");
   const offer = must(await db().from("job_offers").insert({ job_id: id, freelancer_id: b.freelancerId, amount: b.amount, asset: job.asset, deadline: b.deadline }).select("*").single());

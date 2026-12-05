@@ -40,3 +40,6 @@
 - Faucet (testnet): daily-cap check is not atomic and concurrent treasury sends can collide on sequence numbers; pending claims are not reconciled.
 - Wallet addresses are publicly linked to usernames (required for pay-by-username), which links profiles to on-chain history.
 - Anomaly monitoring/alerting is limited to audit logs and the Admin page.
+- Milestone jobs depend on Trustless Work: its API builds the transactions and its contracts hold the money. Senda checks each transaction before it is signed (`assertSafeEscrowTx`), but has not audited those contracts. The escrow admin and dispute resolver are single Senda keys; the admin can change an escrow's settings. Use multisigs, and get an independent review of this integration, before real money.
+- Milestone escrows have no automatic refund at the deadline; an undelivered milestone is settled through a dispute.
+- Reflector prices are display estimates only. A wrong or stale price cannot move money, but it can mislead; values older than 30 minutes are hidden.

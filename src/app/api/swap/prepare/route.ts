@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser, requireWallet } from "@/lib/server/auth";
 import { body, ok, rateLimit, route } from "@/lib/server/http";
 import { createIntent } from "@/lib/server/intents";
-import { assertCanSwap, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
+import { assertCanSwap, marketCheck, marketLine, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
 import { formatAmount } from "@/lib/stellar/amount";
 import { asset } from "@/lib/stellar/network";
 import { buildSwapTx } from "@/lib/stellar/tx";
@@ -21,6 +21,7 @@ export const POST = route(async (req: NextRequest) => {
   const b = await body(req, z.object({ from: z.enum(["XLM", "USDC"]), amount: z.string().trim().max(24), idempotencyKey: z.string().max(80).optional() }));
   const q = await quoteSwap(b.from, b.amount);
   await assertCanSwap(from, q);
+  const market = await marketCheck(q);
   const tx = await buildSwapTx(from, { send: asset(q.from), sendStroops: q.send, receive: asset(q.to), minReceiveStroops: q.minReceive, path: q.path });
   return ok(
     await createIntent({
@@ -37,6 +38,7 @@ export const POST = route(async (req: NextRequest) => {
           { label: "You get about", value: `${formatAmount(q.receive, 4)} ${q.to}` },
           { label: "At least", value: `${formatAmount(q.minReceive, 4)} ${q.to}` },
           { label: "Price", value: `1 ${q.from} = ${q.rate} ${q.to}` },
+          ...(market ? [{ label: "Market price (Reflector)", value: `1 ${q.from} = ${market.rate} ${q.to}` }, { label: "This swap is", value: marketLine(market) }] : []),
           { label: "Senda fee", value: "None" },
           { label: "If the price drops", value: `More than ${SWAP_SLIPPAGE_BPS / 100}% and the swap is cancelled. Nothing moves.` },
         ],

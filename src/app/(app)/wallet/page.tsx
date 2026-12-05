@@ -7,6 +7,7 @@ import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { PageHeader } from "@/components/app/AppShell";
 import { FaucetPanel } from "@/components/app/FaucetPanel";
+import { FiatValue, PriceSource } from "@/components/app/FiatValue";
 import { RecipientInput } from "@/components/app/RecipientInput";
 import { Amount, Empty, Notice, shortAddr, timeAgo } from "@/components/ui/bits";
 import { ListSkeleton, Skeleton } from "@/components/ui/Loading";
@@ -68,16 +69,17 @@ export default function WalletPage() {
               <div>
                 <p className="text-sm text-snow/70">Dollars (USDC)</p>
                 <p className="font-display text-4xl font-semibold"><Amount value={b.usdc ?? "0"} decimals={2} /></p>
-                {b.usdc === null && <p className="text-sm text-snow/70">Not turned on yet</p>}
+                {b.usdc === null ? <p className="text-sm text-snow/70">Not turned on yet</p> : <p className="text-sm text-snow/70"><FiatValue asset="USDC" amount={b.usdc} hideUsdForUsdc /></p>}
               </div>
               <div>
                 <p className="text-sm text-snow/70">XLM</p>
                 <p className="font-display text-4xl font-semibold"><Amount value={b.xlm} decimals={2} /></p>
-                <p className="text-sm text-snow/70"><Amount value={b.xlmAvailable} decimals={2} /> available</p>
+                <p className="text-sm text-snow/70"><Amount value={b.xlmAvailable} decimals={2} /> available<FiatValue asset="XLM" amount={b.xlm} className="before:mx-1.5 before:content-['·']" /></p>
               </div>
             </div>
-            <p className="mt-5 text-sm">
-              <a href={w.data?.explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-snow/80 hover:text-snow hover:underline">See the public record <ExternalLink size={13} aria-hidden /></a>
+            <p className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-snow/80">
+              <a href={w.data?.explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-snow hover:underline">See the public record <ExternalLink size={13} aria-hidden /></a>
+              <PriceSource />
             </p>
           </>
         )}
@@ -100,6 +102,7 @@ export default function WalletPage() {
               <div><label className="label" htmlFor="amt">Amount</label><input id="amt" className="field tabular" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
               <div><label className="label" htmlFor="as">Currency</label><select id="as" className="field" value={asset} onChange={(e) => setAsset(e.target.value as "XLM" | "USDC")}><option>USDC</option><option>XLM</option></select></div>
             </div>
+            <FiatValue asset={asset} amount={amount} hideUsdForUsdc className="hint block" />
             <div><label className="label" htmlFor="memo">Note (optional)</label><input id="memo" className="field" maxLength={28} value={memo} onChange={(e) => setMemo(e.target.value)} /></div>
             <button className="btn-primary w-full sm:w-auto" disabled={!to || !amount}>Continue</button>
             {!!config?.sendFeeBps && <p className="hint">{(config.sendFeeBps / 100).toFixed(2).replace(/\.?0+$/, "")}% fee, shown before you confirm.</p>}
@@ -162,11 +165,11 @@ export default function WalletPage() {
   );
 }
 
-type Quote = { from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number };
+type Quote = { from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number; market: { rate: string; gapPercent: number; warn: boolean } | null };
 
 /** Swap between XLM and USDC inside your own wallet, at the live price. */
 function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string; usdc: string; onDone: () => void }) {
-  const { api } = useSession();
+  const { api, config } = useSession();
   const { run } = useTx();
   const [from, setFrom] = useState<"XLM" | "USDC">("XLM");
   const [amount, setAmount] = useState("");
@@ -217,10 +220,12 @@ function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string;
       {q.data && valid && !waiting && (
         <dl className="space-y-1 px-1 text-sm text-slate">
           <div className="flex justify-between gap-3"><dt>Price</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.rate} {q.data.to}</dd></div>
+          {q.data.market && <div className="flex justify-between gap-3"><dt>Market price (Reflector)</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.market.rate} {q.data.to}</dd></div>}
           <div className="flex justify-between gap-3"><dt>You get at least</dt><dd className="tabular text-ink"><Amount value={q.data.minReceive} decimals={4} /> {q.data.to}</dd></div>
           <div className="flex justify-between gap-3"><dt>Senda fee</dt><dd className="text-ink">None</dd></div>
         </dl>
       )}
+      {q.data?.market?.warn && valid && !waiting && <Notice tone="warn">This price is {Math.abs(q.data.market.gapPercent)}% worse than the market price right now. You can still swap, or try a smaller amount.{config?.network === "testnet" ? " On the test network the exchange is thin, so its prices are often far from the real market." : ""}</Notice>}
       {q.error && valid && !waiting && <Notice tone="warn">{(q.error as Error).message}</Notice>}
       {needsUsdc && (
         <Notice tone="info">

@@ -1,8 +1,10 @@
 import "server-only";
 import type { SubmitResult } from "@/lib/stellar/tx";
 import type { IntentRow } from "./intents";
+import { scValToNative, type xdr } from "@stellar/stellar-sdk";
 import { syncEscrow } from "./escrow";
 import { db } from "./supabase";
+import { syncMilestoneJob } from "./trustless";
 
 /**
  * Business side effects of a CONFIRMED on-chain transaction. Every branch is
@@ -85,6 +87,10 @@ export async function onConfirmed(intent: IntentRow, result: SubmitResult) {
       await systemMessage(p.jobId, `${labelFor(p.action)} confirmed on-chain. Tx ${hash.slice(0, 10)}...`);
       break;
     }
+    case "milestone_escrow": {
+      await onMilestoneStep(intent, result);
+      break;
+    }
     case "earn_supply":
     case "earn_withdraw": {
       const sign = intent.kind === "earn_supply" ? 1 : -1;
@@ -132,4 +138,49 @@ function labelFor(action: string) {
 export async function systemMessage(jobId: string, body: string) {
   const { data } = await db().from("conversations").select("id").eq("job_id", jobId).maybeSingle();
   if (data) await db().from("messages").insert({ conversation_id: data.id, sender_id: null, kind: "system", body });
+}
+
+const MILESTONE_LABEL: Record<string, string> = {
+  deliver: "marked as delivered",
+  release: "approved and paid",
+  dispute: "put in dispute",
+  resolve: "dispute resolved",
+};
+
+/** Side effects of a confirmed milestone escrow step (Trustless Work). Idempotent. */
+async function onMilestoneStep(intent: IntentRow, result: SubmitResult) {
+  const p = intent.payload as { jobId: string; step: string; index?: number; contractId?: string | null; label?: string };
+  const hash = result.hash;
+  const short = `Tx ${hash.slice(0, 10)}...`;
+  const { data: job } = await db().from("jobs").select("id, title, client_id, freelancer_id").eq("id", p.jobId).maybeSingle();
+  const note = async (to: string | null | undefined, type: string, body: string) => {
+    if (!to || to === intent.profile_id) return;
+    const { data: seen } = await db().from("notifications").select("id").eq("profile_id", to).eq("type", type).eq("entity_id", p.jobId).eq("body", body).maybeSingle();
+    if (!seen) await db().from("notifications").insert({ profile_id: to, type, actor_id: intent.profile_id, entity_type: "job", entity_id: p.jobId, body });
+  };
+  if (p.step === "deploy") {
+    // The escrow's address is known when the transaction is built; the call's return value is the fallback.
+    let contractId = p.contractId ?? null;
+    if (!contractId && result.status === "confirmed" && result.returnValue) {
+      try {
+        const v = scValToNative(result.returnValue as xdr.ScVal) as unknown;
+        if (typeof v === "string" && /^C[A-Z2-7]{55}$/.test(v)) contractId = v;
+      } catch { /* not an address */ }
+    }
+    await db().from("tw_escrows").update({ contract_id: contractId, deploy_tx: hash, last_tx: hash }).eq("job_id", p.jobId);
+    await systemMessage(p.jobId, `Milestone escrow created on Stellar (Trustless Work). Next, the client locks the payment. ${short}`);
+  } else if (p.step === "fund") {
+    await db().from("tw_escrows").update({ fund_tx: hash, last_tx: hash }).eq("job_id", p.jobId);
+    await db().from("jobs").update({ status: "IN_PROGRESS" }).eq("id", p.jobId).in("status", ["ACCEPTED", "AWAITING_FUNDING"]);
+    await systemMessage(p.jobId, `Payment locked in the milestone escrow. Each milestone is paid when the client approves it. ${short}`);
+    await note(job?.freelancer_id, "job_funded", `Payment is locked for "${job?.title}". You can start.`);
+  } else {
+    await db().from("tw_escrows").update({ last_tx: hash }).eq("job_id", p.jobId);
+    const what = `Milestone ${Number(p.index ?? 0) + 1}${p.label ? ` (${p.label})` : ""} ${MILESTONE_LABEL[p.step] ?? p.step}`;
+    await systemMessage(p.jobId, `${what}. ${short}`);
+    const other = intent.profile_id === job?.client_id ? job?.freelancer_id : job?.client_id;
+    await note(other, `milestone_${p.step}`, `${what} on "${job?.title}"`);
+    if (p.step === "resolve") await note(job?.freelancer_id, "milestone_resolve", `${what} on "${job?.title}"`);
+  }
+  await syncMilestoneJob(p.jobId).catch(() => null);
 }

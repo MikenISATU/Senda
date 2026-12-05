@@ -4,6 +4,8 @@ import { bad } from "./http";
 import { getBalances } from "@/lib/stellar/account";
 import { formatAmount, fromStroops, toStroops } from "@/lib/stellar/amount";
 import { asset, horizon, type AssetCode } from "@/lib/stellar/network";
+import { gapPercent, marketRate, SWAP_WARN_BELOW_MARKET_PERCENT } from "@/lib/prices";
+import { getPrices } from "./oracle";
 
 /** If the price moves more than this between the quote and the swap, the swap is cancelled and nothing moves. */
 export const SWAP_SLIPPAGE_BPS = 100; // 1%
@@ -51,4 +53,24 @@ export async function assertCanSwap(address: string, q: SwapQuote) {
   } else if (q.send > toStroops(b.usdc ?? "0")) {
     throw bad(`You only have ${formatAmount(toStroops(b.usdc ?? "0"), 2)} USDC.`);
   }
+}
+
+export type MarketCheck = { rate: string; gapPercent: number; warn: boolean };
+
+/**
+ * Compares the exchange's price with the Reflector oracle price, so a person
+ * can see when a swap is a bad deal before approving it. Null when no market
+ * price is available; the swap still works, just without the comparison.
+ */
+export async function marketCheck(q: Pick<SwapQuote, "from" | "to" | "send" | "receive">): Promise<MarketCheck | null> {
+  const market = marketRate(await getPrices(), q.from, q.to);
+  if (market === null || q.send <= 0n) return null;
+  const gap = gapPercent(Number(q.receive) / Number(q.send), market);
+  return { rate: market.toFixed(4), gapPercent: Math.round(gap * 10) / 10, warn: gap <= -SWAP_WARN_BELOW_MARKET_PERCENT };
+}
+
+/** One plain line for the review screen. */
+export function marketLine(m: MarketCheck): string {
+  if (Math.abs(m.gapPercent) < 0.5) return "Same as the market price";
+  return m.gapPercent < 0 ? `${Math.abs(m.gapPercent)}% below the market price` : `${m.gapPercent}% above the market price`;
 }

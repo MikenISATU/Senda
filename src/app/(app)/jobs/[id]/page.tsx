@@ -8,6 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { Chat } from "@/components/app/Chat";
+import { MilestonePanel, type MilestoneEscrow, type MilestoneTerm } from "@/components/app/MilestonePanel";
 import { Amount, Avatar, Notice } from "@/components/ui/bits";
 import { Modal } from "@/components/ui/Modal";
 import { STATUS_LABEL, STEPS, stepIndex } from "@/lib/client/jobs";
@@ -21,7 +22,8 @@ type Onchain = {
   disputedAt: number; settleProposer: string | null; settleAmount: string; paidFreelancer: string; paidFee: string; refundedClient: string; feeBps: number;
 };
 type D = {
-  job: { id: string; title: string; description: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; client_id: string; freelancer_id: string | null };
+  job: { id: string; title: string; description: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; client_id: string; freelancer_id: string | null; escrow_provider?: "senda" | "trustless_work" };
+  milestones: MilestoneTerm[]; milestoneEscrow: MilestoneEscrow | null;
   role: "client" | "freelancer" | "mediator" | "viewer";
   client: PublicProfile; freelancer: PublicProfile | null;
   applications: { id: string; note: string; proposed_amount: string | null; freelancer_id: string; freelancer?: PublicProfile; status: string }[];
@@ -46,6 +48,8 @@ export default function JobPage() {
   if (!data) return <PageSkeleton label="Loading job" />;
   const { job, role, escrow } = data;
   const oc = escrow?.onchain ?? null;
+  // A milestone job is paid in parts through a Trustless Work escrow; its steps live in MilestonePanel.
+  const byMilestone = job.escrow_provider === "trustless_work";
   const amount = job.agreed_amount ?? job.budget;
   const EXPLORER = `https://stellar.expert/explorer/${config?.network === "mainnet" ? "public" : "testnet"}`;
   const refresh = () => setTimeout(() => mutate(), 300);
@@ -104,12 +108,14 @@ export default function JobPage() {
               )}
               {job.status === "OFFERED" && role === "client" && pendingForMe && <p>Waiting for the freelancer to answer your offer.</p>}
               {/* Funding */}
-              {job.status === "AWAITING_FUNDING" && role === "client" && (
+              {job.status === "AWAITING_FUNDING" && role === "client" && !byMilestone && (
                 config?.escrowConfigured
                   ? <button className="btn-primary" onClick={() => run(() => api<PreparedIntent>(`/api/jobs/${id}/fund`, { body: {} }), { onConfirmed: refresh })}>Lock <Amount value={amount} asset={job.asset} decimals={7} /></button>
                   : <Notice tone="warn">Job payments are not switched on yet.</Notice>
               )}
-              {job.status === "AWAITING_FUNDING" && role === "freelancer" && <p>Waiting for the client to lock the payment. Don't start until it is locked.</p>}
+              {job.status === "AWAITING_FUNDING" && role === "freelancer" && !byMilestone && <p>Waiting for the client to lock the payment. Don't start until it is locked.</p>}
+              {byMilestone && job.status === "AWAITING_FUNDING" && role === "client" && <p>Create the escrow and lock the payment in the Milestones box below.</p>}
+              {byMilestone && ["IN_PROGRESS", "DISPUTED"].includes(job.status) && <p>{job.status === "DISPUTED" ? "A milestone is in dispute. The others carry on as normal." : "Work is under way. Each milestone is paid when the client approves it."}</p>}
               {/* Funded */}
               {job.status === "FUNDED" && role === "freelancer" && <button className="btn-primary" onClick={() => call(() => api(`/api/jobs/${id}/start`, { body: {} }))}>Start work</button>}
               {role === "freelancer" && oc && ["Funded", "RevisionRequested"].includes(oc.status) && <ProofForm jobId={id} conversationId={data.conversationId} onDone={refresh} />}
@@ -152,6 +158,10 @@ export default function JobPage() {
               </dl>
             )}
           </section>
+
+          {byMilestone && data.milestones.length > 0 && (
+            <MilestonePanel jobId={id} status={job.status} role={role} milestones={data.milestones} escrow={data.milestoneEscrow} configured={!!config?.milestonesConfigured} explorer={EXPLORER} onChange={refresh} />
+          )}
 
           {escrow && (
             <section className="sheet p-5" aria-labelledby="chain-h">
@@ -199,7 +209,7 @@ export default function JobPage() {
         </div>
       )}
 
-      {offerFor && <OfferModal jobId={id} asset={job.asset} target={offerFor} defaultDeadline={job.deadline} onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); mutate(); }} />}
+      {offerFor && <OfferModal jobId={id} asset={job.asset} fixedAmount={byMilestone} target={byMilestone ? { ...offerFor, amount: String(Number(job.budget)) } : offerFor} defaultDeadline={job.deadline} onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); mutate(); }} />}
       {splitFor && oc && (
         <SplitModal title={splitFor === "resolve_dispute" ? "Resolve dispute" : "Propose a split"} total={oc.amount} asset={job.asset} onClose={() => setSplitFor(null)}
           onSubmit={(v) => { setSplitFor(null); act(splitFor, { freelancerAmount: v }); }} />
@@ -231,7 +241,7 @@ function ApplyForm({ jobId, applied, onDone }: { jobId: string; applied: boolean
   );
 }
 
-function OfferModal({ jobId, asset, target, defaultDeadline, onClose, onDone }: { jobId: string; asset: string; target: { id: string; username?: string | null; amount: string }; defaultDeadline: string; onClose: () => void; onDone: () => void }) {
+function OfferModal({ jobId, asset, fixedAmount = false, target, defaultDeadline, onClose, onDone }: { jobId: string; asset: string; fixedAmount?: boolean; target: { id: string; username?: string | null; amount: string }; defaultDeadline: string; onClose: () => void; onDone: () => void }) {
   const { api } = useSession();
   const [amount, setAmount] = useState(target.amount);
   const [deadline, setDeadline] = useState(defaultDeadline.slice(0, 16));
@@ -239,7 +249,7 @@ function OfferModal({ jobId, asset, target, defaultDeadline, onClose, onDone }: 
   return (
     <Modal open onClose={onClose} title={`Offer to @${target.username}`}>
       <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setErr(null); try { await api(`/api/jobs/${jobId}/offer`, { body: { freelancerId: target.id, amount, deadline: new Date(deadline).toISOString() } }); onDone(); } catch (x) { setErr((x as Error).message); } }}>
-        <div><label className="label" htmlFor="oa">Amount ({asset})</label><input id="oa" className="field tabular" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></div>
+        <div><label className="label" htmlFor="oa">Amount ({asset})</label><input id="oa" className="field tabular" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} readOnly={fixedAmount} required />{fixedAmount && <p className="hint">The total of this job's milestones.</p>}</div>
         <div><label className="label" htmlFor="od">Deadline</label><input id="od" type="datetime-local" className="field" value={deadline} onChange={(e) => setDeadline(e.target.value)} required /></div>
         <p className="text-sm text-slate">If they accept, you lock exactly this amount before work starts.</p>
         <ActionError error={err} onClose={() => setErr(null)} />

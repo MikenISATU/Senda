@@ -3,7 +3,8 @@ import { z } from "zod";
 import { optionalUser, requireUser } from "@/lib/server/auth";
 import { bad, body, ok, rateLimit, route } from "@/lib/server/http";
 import { db, must, PUBLIC_PROFILE_FIELDS } from "@/lib/server/supabase";
-import { toStroops } from "@/lib/stellar/amount";
+import { twConfig } from "@/lib/server/trustless";
+import { fromStroops, toStroops } from "@/lib/stellar/amount";
 
 export const GET = route(async (req: NextRequest) => {
   const scope = req.nextUrl.searchParams.get("scope") ?? "open";
@@ -25,6 +26,8 @@ const Body = z.object({
   budget: z.string(),
   asset: z.enum(["XLM", "USDC"]),
   deadline: z.string().datetime(),
+  // Present for a milestone job: each part has its own amount and is paid on its own.
+  milestones: z.array(z.object({ description: z.string().trim().min(3, "Describe each milestone.").max(200), amount: z.string().trim().max(24) })).min(2, "Add at least two milestones.").max(10).optional(),
 });
 
 export const POST = route(async (req: NextRequest) => {
@@ -36,6 +39,23 @@ export const POST = route(async (req: NextRequest) => {
   const dl = new Date(b.deadline).getTime();
   if (dl < Date.now() + 3600_000) throw bad("Deadline must be at least 1 hour away.");
   if (dl > Date.now() + 365 * 86_400_000) throw bad("Deadline must be within a year.");
-  const job = must(await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: b.budget, asset: b.asset, deadline: b.deadline }).select("*").single());
+  if (!b.milestones) {
+    const job = must(await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: b.budget, asset: b.asset, deadline: b.deadline }).select("*").single());
+    return ok(job);
+  }
+  // Milestone job: held by a Trustless Work escrow, in USDC, and the budget is the sum of the parts.
+  if (!twConfig()) throw bad("Milestone payments are not switched on yet. Post it as a single payment instead.");
+  if (b.asset !== "USDC") throw bad("Milestone jobs are paid in USDC.");
+  const parts = b.milestones.map((m) => toStroops(m.amount));
+  if (parts.some((p) => p <= 0n)) throw bad("Every milestone needs an amount above zero.");
+  const total = parts.reduce((n, p) => n + p, 0n);
+  const job = must(
+    await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: fromStroops(total), asset: "USDC", deadline: b.deadline, escrow_provider: "trustless_work" }).select("*").single(),
+  ) as { id: string };
+  const { error } = await db().from("job_milestones").insert(b.milestones.map((m, i) => ({ job_id: job.id, idx: i, description: m.description, amount: fromStroops(parts[i]) })));
+  if (error) {
+    await db().from("jobs").delete().eq("id", job.id);
+    throw bad("Could not save the milestones. Nothing was posted. Try again.");
+  }
   return ok(job);
 });

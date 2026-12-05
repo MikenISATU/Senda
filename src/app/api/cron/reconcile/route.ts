@@ -7,6 +7,7 @@ import { HttpError, ok, route } from "@/lib/server/http";
 import { refreshIntent, type IntentRow } from "@/lib/server/intents";
 import { autoDistribute } from "@/lib/server/fees";
 import { db } from "@/lib/server/supabase";
+import { syncMilestoneJob, twConfig } from "@/lib/server/trustless";
 import { getPaymentHistory } from "@/lib/stellar/account";
 
 export const maxDuration = 60;
@@ -51,6 +52,13 @@ export const GET = route(async (req: NextRequest) => {
   const active = activeJobs.filter((j) => withEscrow.has(j.id));
   for (const j of active) await syncEscrow(j.id).catch(() => null);
   report.escrowsSynced = active.length;
+
+  // Milestone jobs: refresh from their Trustless Work escrow.
+  if (twConfig()) {
+    const withTw = (((await db().from("tw_escrows").select("job_id").in("job_id", activeJobs.map((j) => j.id)).not("fund_tx", "is", null)).data ?? []) as { job_id: string }[]);
+    for (const j of withTw) await syncMilestoneJob(j.job_id).catch(() => null);
+    report.milestoneEscrowsSynced = withTw.length;
+  }
 
   try {
     const cfg = earnConfig();
