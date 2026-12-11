@@ -197,13 +197,7 @@ export default function Landing() {
 
       <footer className="border-t border-line">
         <div className={`${WRAP} flex flex-col gap-4 py-8 text-sm text-slate md:flex-row md:items-center md:justify-between`}>
-          <p className="flex items-center gap-2"><Logo size={20} /> Senda. Testnet preview.</p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
-            <a href="#about" className="hover:text-ink">About</a>
-            <a href="#roadmap" className="hover:text-ink">Roadmap</a>
-            <a href="#team" className="hover:text-ink">Team</a>
-            <a href="#faq" className="hover:text-ink">Questions</a>
-          </nav>
+          <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
           <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
             {SOCIALS.map((s) => (
               <li key={s.href}>
