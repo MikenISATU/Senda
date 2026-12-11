@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { siFacebook, siX } from "simple-icons";
 import { Logo } from "@/components/Logo";
 import { FeatureDemo } from "@/components/landing/FeatureDemo";
 import { Partners } from "@/components/landing/Partners";
+import { FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const WRAP = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
 
@@ -33,10 +38,20 @@ const TEAM = [
   { name: "RyanChris Ariego", role: "UX Project Manager", initials: "RA", tone: "bg-ink" },
 ];
 
+// Logo shapes come from the simple-icons package, which tracks each brand's published mark.
 const SOCIALS = [
-  { label: "Senda on X", href: "https://x.com/SendaStellar" },
-  { label: "Senda on Facebook", href: "https://www.facebook.com/profile.php?id=61597476959497" },
+  { label: "Senda on X", href: X_URL, icon: siX, fill: "currentColor" },
+  { label: "Senda on Facebook", href: FACEBOOK_URL, icon: siFacebook, fill: `#${siFacebook.hex}` },
 ];
+
+// Tells search engines who runs the site, which logo to show and which social accounts are ours.
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/logo.png`, description: SITE_DESCRIPTION, sameAs: [X_URL, FACEBOOK_URL, GITHUB_URL] },
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, alternateName: ["Senda Stellar", "sendastellar.online"], inLanguage: "en", publisher: { "@id": `${SITE_URL}/#organization` } },
+  ],
+};
 
 const FAQ = [
   { q: "Do I need to know crypto?", a: "No. Sign up with your email and your account is set up for you. Nothing to install, no secret words to write down." },
@@ -50,6 +65,7 @@ const FAQ = [
 export default function Landing() {
   return (
     <div className="bg-cloud text-ink">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
       <header className="sticky top-0 z-40 border-b border-line/70 bg-cloud/85 backdrop-blur">
         <div className={`${WRAP} flex h-16 items-center justify-between`}>
@@ -191,10 +207,8 @@ export default function Landing() {
           <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
             {SOCIALS.map((s) => (
               <li key={s.href}>
-                <a href={s.href} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 font-semibold text-ink hover:border-cobalt">
-                  {s.label}
-                  <span aria-hidden className="text-cobalt">↗</span>
-                  <span className="sr-only"> (opens in a new tab)</span>
+                <a href={s.href} target="_blank" rel="noopener noreferrer" title={s.label} aria-label={`${s.label} (opens in a new tab)`} className="tap inline-flex items-center justify-center rounded-full border border-line bg-white text-ink hover:border-cobalt">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d={s.icon.path} fill={s.fill} /></svg>
                 </a>
               </li>
             ))}

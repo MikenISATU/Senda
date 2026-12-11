@@ -17,6 +17,7 @@
 | Variable | Where to get it | Public / Secret | Paste into | How to verify |
 |---|---|---|---|---|
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` locally; your Vercel URL in production | Public | `.env.local`, Vercel | Site loads at that URL |
+| `NEXT_PUBLIC_SITE_URL` | Optional. Leave unset to use `https://www.sendastellar.online` | Public | Vercel | Page source shows that address in the canonical and share tags |
 | `NEXT_PUBLIC_BRAND_NAME` | Keep `Senda` | Public | `.env.local` | n/a |
 | `NEXT_PUBLIC_STELLAR_NETWORK` / `STELLAR_NETWORK` | `testnet` | Public / Server | `.env.local`, Vercel | `/api/health` shows `"network":"testnet"` |
 | `STELLAR_RPC_URL` | Blank on testnet (defaults to `https://soroban-testnet.stellar.org`). Mainnet: a provider from developers.stellar.org/docs/data/apis/rpc/providers | Server | `.env.local` | `/api/health` check `sorobanRpc: ok` |
