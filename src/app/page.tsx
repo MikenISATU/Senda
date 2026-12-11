@@ -33,6 +33,11 @@ const TEAM = [
   { name: "RyanChris Ariego", role: "UX Project Manager", initials: "RA", tone: "bg-ink" },
 ];
 
+const SOCIALS = [
+  { label: "Senda on X", href: "https://x.com/SendaStellar" },
+  { label: "Senda on Facebook", href: "https://www.facebook.com/profile.php?id=61597476959497" },
+];
+
 const FAQ = [
   { q: "Do I need to know crypto?", a: "No. Sign up with your email and your account is set up for you. Nothing to install, no secret words to write down." },
   { q: "Can I ask someone to pay me?", a: "Yes. In any chat, tap the request button, enter the amount and what it's for. They get a card with a Pay button, and it turns into Paid the moment the money arrives." },
@@ -183,6 +188,17 @@ export default function Landing() {
             <a href="#team" className="hover:text-ink">Team</a>
             <a href="#faq" className="hover:text-ink">Questions</a>
           </nav>
+          <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
+            {SOCIALS.map((s) => (
+              <li key={s.href}>
+                <a href={s.href} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 font-semibold text-ink hover:border-cobalt">
+                  {s.label}
+                  <span aria-hidden className="text-cobalt">↗</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
       </footer>
     </div>
