@@ -39,5 +39,6 @@ export const GET = route(async (req: NextRequest) => {
     market: await marketCheck(q),
     // Why the market-price pool isn't doing this swap, when there is one.
     poolNote: offer.reason,
+    poolCode: offer.reason ? offer.code ?? "UNAVAILABLE" : null,
   });
 });

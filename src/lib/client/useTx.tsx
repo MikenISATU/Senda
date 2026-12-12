@@ -70,6 +70,8 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
       }
       setState((s) => ({ ...s, phase: "done", status: st }));
       if (st.status === "confirmed") cbRef.current?.(st);
+      // The pop-up already says why in plain words (for example a swap limit); this is the same reason for the console.
+      if (st.status === "failed") console.warn("[senda] TX-FAILED in payment:result", { detail: st.error, kind: st.kind, intentId: st.intentId, at: new Date().toISOString() });
     } catch (e) {
       // Uncertain: keep the original intent; the user can re-check, never re-sign blindly.
       const problem = friendlyError(e, { moneyMayHaveMoved: true });

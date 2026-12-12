@@ -192,10 +192,11 @@ async function poolHas(pool: string, code: AssetCode): Promise<bigint> {
 const money = (n: number) => (Math.floor(Math.max(0, n) * 100) / 100).toFixed(2);
 
 export type DeskQuote = DeskSwap & { rate: string; usd: number; source: string; userDailyUsd: number; leftUsd: number };
-/** `reason` is shown to the person. It is null when there is simply no pool here (mainnet, or not set up). */
-export type DeskOffer = { ok: true; quote: DeskQuote } | { ok: false; reason: string | null };
+/** `reason` is one short sentence shown to the person. It is null when there is simply no pool here (mainnet, or not set up). */
+export type DeskOffer = { ok: true; quote: DeskQuote } | { ok: false; reason: string | null; code?: DeskReason };
+/** Why the pool is not doing a swap, as a short code the form uses to title its pop-up and its console line. */
+export type DeskReason = "USER_LIMIT" | "DAY_BUDGET" | "POOL_LOW" | "NO_PRICE" | "TOO_SMALL" | "UNAVAILABLE";
 
-const FALLBACK = "This swap uses the test network's exchange instead, where prices can be far from the real market.";
 
 /**
  * Can the pool do this swap right now, and at what price? Read-only. The
@@ -205,10 +206,10 @@ export async function deskOffer(profileId: string, from: AssetCode, send: bigint
   const cfg = deskConfig();
   if (!cfg) return { ok: false, reason: null };
   const prices = deskPrices(await getPrices().catch(() => null));
-  if (!prices) return { ok: false, reason: `The live market price isn't available right now. ${FALLBACK}` };
+  if (!prices) return { ok: false, code: "NO_PRICE", reason: "No live market price right now." };
   const to = otherSide(from);
   const receive = deskReceive(send, from, prices);
-  if (receive <= 0n) return { ok: false, reason: `That amount is too small to swap at the market price. ${FALLBACK}` };
+  if (receive <= 0n) return { ok: false, code: "TOO_SMALL", reason: "That amount is too small." };
   const usd = usdValue(send, from, prices);
   const { userDailyUsd, totalDailyUsd, reserve } = cfg.limits;
   let used: { user: number; total: number };
@@ -217,13 +218,13 @@ export async function deskOffer(profileId: string, from: AssetCode, send: bigint
     [used, has] = await Promise.all([usedToday(profileId), poolHas(cfg.pool.publicKey(), to)]);
   } catch (e) {
     console.error("[desk] could not check limits", (e as Error).message);
-    return { ok: false, reason: `Market-price swaps can't be checked right now. ${FALLBACK}` };
+    return { ok: false, code: "UNAVAILABLE", reason: "Market price can't be checked right now." };
   }
   const left = userDailyUsd - used.user;
-  if (left < 0.01) return { ok: false, reason: `You've used today's $${money(userDailyUsd)} of market-price swaps. It resets at midnight UTC. ${FALLBACK}` };
-  if (usd > left) return { ok: false, reason: `Market-price swaps are limited to $${money(userDailyUsd)} a day for each person, and you have $${money(left)} left today. Try a smaller amount for the market price. ${FALLBACK}` };
-  if (used.total + usd > totalDailyUsd) return { ok: false, reason: `Today's budget for market-price swaps is used up. It resets at midnight UTC. ${FALLBACK}` };
-  if (has - receive < reserve[to]) return { ok: false, reason: `The test swap pool is low on ${to} right now. ${FALLBACK}` };
+  if (left < 0.01) return { ok: false, code: "USER_LIMIT", reason: `You've used today's $${money(userDailyUsd)} limit.` };
+  if (usd > left) return { ok: false, code: "USER_LIMIT", reason: `Daily limit $${money(userDailyUsd)}. You have $${money(left)} left.` };
+  if (used.total + usd > totalDailyUsd) return { ok: false, code: "DAY_BUDGET", reason: "Today's limit for everyone is used up." };
+  if (has - receive < reserve[to]) return { ok: false, code: "POOL_LOW", reason: `The swap pool is low on ${to} right now.` };
   return { ok: true, quote: { from, to, send, receive, rate: deskRate(from, prices), usd, source: prices.source, userDailyUsd, leftUsd: left } };
 }
 

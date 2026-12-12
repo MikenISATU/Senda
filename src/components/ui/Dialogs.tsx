@@ -184,7 +184,7 @@ function DialogCard({ item, close }: { item: Item; close: () => void }) {
       <form className="text-center" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Badge tone={danger ? "danger" : "brand"}>{danger ? <Trash2 size={26} aria-hidden /> : <HelpCircle size={26} aria-hidden />}</Badge>
         <h2 id={titleId} className="mt-4 text-xl font-semibold">{o.title}</h2>
-        {o.message && <p className="mt-2 text-slate">{o.message}</p>}
+        {o.message && <p className="mt-2 whitespace-pre-line text-slate">{o.message}</p>}
         {item.kind === "ask" && (
           <div className="mt-4 text-left">
             {!!item.opts.options?.length && (
