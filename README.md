@@ -17,6 +17,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 - [Project layout](#project-layout)
 - [Status and roadmap](#status-and-roadmap)
 - [Team](#team)
+- [Contact](#contact)
 
 ## How Senda works
 
@@ -26,7 +27,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 | Pick a username | Friends pay `@you` instead of a long wallet address. |
 | Send or request money | Pay anyone by username from your wallet. |
 | Pay or request in a chat | In a one-to-one chat, the money button lets you **Pay** the other person or **Request** money from them. A payment leaves a short receipt line in the chat. A request shows a **Pay** button to the other person and turns into **Paid** once the money lands. |
-| Swap | Change XLM to USDC or back inside your own wallet at the live market price. You see the exact amounts first, and Senda takes no fee. |
+| Swap | Change XLM to USDC or back inside your own wallet at the live market price. You see the exact amounts first, and Senda takes no fee. There is a daily limit; over it, a short pop-up says so before anything happens. |
 | Tip a post | The creator is paid straight away. |
 | Sell a post | Mark a post as Premium and set your own price in USDC. The post stays visible to everyone; buyers become owners. Bidding is planned for later. |
 | Apply for a job | Open a job, say why you're a fit and, if you like, name your price. The client sends an offer, you open the job to accept it, and it then shows under your jobs. |
@@ -188,7 +189,7 @@ An experimental savings vault. It is deployed on testnet but switched off in the
 
 45 contract tests, including property tests that check money is never created or lost: `fee_splitter` 13, `job_escrow` 23, `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
 
-`pnpm test:live` runs every payment and job step on testnet using the same server code the app uses: send, tip, buying a Premium post, and a job that is funded, delivered, revised, approved, refunded, cancelled, settled by agreement and ruled on by the mediator, in both XLM and USDC. It also reads live prices from Reflector and, with a Trustless Work API key, runs a whole milestone job. The latest run is in [`ops/deployer/manifests/live-check-2026-11-14.txt`](ops/deployer/manifests/live-check-2026-11-14.txt).
+`pnpm test:live` runs every payment and job step on testnet using the same server code the app uses: send, tip, buying a Premium post, and a job that is funded, delivered, revised, approved, refunded, cancelled, settled by agreement and ruled on by the mediator, in both XLM and USDC. It also reads live prices from Reflector, swaps both ways with a throw-away test swap pool at the market price, reads the money a wallet or contract holds straight from the token contracts and, with a Trustless Work API key, runs a whole milestone job. A recorded run from 14 November is in [`ops/deployer/manifests/live-check-2026-11-14.txt`](ops/deployer/manifests/live-check-2026-11-14.txt).
 
 ## Stellar ecosystem tools
 
@@ -217,14 +218,15 @@ How it is built ([`src/lib/server/oracle.ts`](src/lib/server/oracle.ts)):
 - **Back-up sources.** If Reflector has no price from the last 15 minutes, Senda asks [GeckoTerminal](https://www.geckoterminal.com/stellar/pools) for the price of the real XLM and USDC tokens on Stellar, and then [CoinGecko](https://www.coingecko.com/en/coins/stellar) ([`src/lib/server/market.ts`](src/lib/server/market.ts)). Both are free, need no key and are only read. An answer that is incomplete or absurd is thrown away. The app shows which source the price came from.
 - If no source answers, the last good prices stay for up to 30 minutes, then the estimates disappear. Every payment still works.
 - Prices are estimates for display. They never change how much is sent or received, with one exception: test-network swaps with Senda's test swap pool are done at this price.
+
 **Swaps on the test network** ([`src/lib/server/desk.ts`](src/lib/server/desk.ts)):
 
 Stellar's test exchange has only a few stray offers, placed by anyone, so its prices are far from the real market (it has paid about 2.4 USDC for 1 XLM while the market price was about 0.12). On the test network Senda therefore swaps XLM and USDC itself, at the live market price above, from the wallet that also runs the test-money faucet. This is the "Senda test swap pool".
 
 - One transaction, two payments: you pay the pool, the pool pays you. Both happen or neither does. You get exactly the amount on the review screen, and Senda takes no fee.
 - You sign in your own wallet. The server then adds the pool's signature, and only when all of these are true: it is the test network; the transaction is one the server built and stored, and it is exactly those two payments (read again from the stored bytes); the price is less than 20 minutes old and the pay-out is not above it (2% leeway for a price that moved while you were reading); the swap is inside the daily limits; and the pool keeps its reserve so the faucet still works.
-- Limits, changeable in the settings: 25 US dollars of swaps per person per day, 150 for everyone per day, and a reserve of 200 USDC and 300 XLM that swaps never touch.
-- When the pool can't do a swap (limit reached, pool low, no fresh price), the form says why and uses the test exchange, with the same price comparison and warning as before.
+- Limits, changeable in the settings: by default 25 US dollars of swaps per person per day, 150 for everyone per day, and a reserve of 200 USDC and 300 XLM that swaps never touch. The public preview runs with 2 dollars per person and 100 for everyone per day.
+- When the pool can't do a swap (limit reached, pool low, no fresh price), the form says why. Pressing "Review swap" then opens a short pop-up first: the person can change the amount, or carry on with the test exchange at its own price, shown with the same price comparison as before.
 - The pool never runs on mainnet. There, swaps use Stellar's built-in exchange with a 1% price guard.
 
 ### Trustless Work (milestone escrow)
@@ -253,9 +255,10 @@ Roles on each escrow:
 How it is built ([`src/lib/server/trustless.ts`](src/lib/server/trustless.ts)):
 
 - Trustless Work builds each transaction and returns it unsigned. It never signs for anyone, and neither does Senda.
-- **Senda checks every one of those transactions before showing it for signing.** It must come from the person's own wallet, be a single contract call with a normal fee, and target this job's escrow. The signature may authorize no token movement at all, with one exception: locking the payment must be exactly one USDC transfer, of the agreed total, from the client's wallet into this job's escrow. Anything else is refused and never reaches the wallet. This guard has its own tests in [`tests/unit/trustless-guard.test.ts`](tests/unit/trustless-guard.test.ts).
+- **Senda checks every one of those transactions before showing it for signing.** It must come from the person's own wallet, be a single contract call with a normal fee, and target this job's escrow. The signature may authorize no token movement at all, with one exception: locking the payment must be exactly one transfer in the job's own currency (USDC or XLM), of the agreed total, from the client's wallet into this job's escrow. Anything else is refused and never reaches the wallet. This guard has its own tests in [`tests/unit/trustless-guard.test.ts`](tests/unit/trustless-guard.test.ts).
 - The person then signs through the same review screen as every other Senda payment, and the result is confirmed on Stellar itself before the app shows it as done.
 - The escrow is read back and compared with the job. If the people, the amounts or the milestones differ from what was agreed, Senda refuses to use it.
+- "Held in escrow now" on the job page is read from Stellar itself, by asking the XLM or USDC token contract what the escrow holds, so it is right as soon as a lock or a payout confirms.
 - The API key is a server secret. It is never sent to the browser.
 
 Things to know:
@@ -273,7 +276,7 @@ All on Stellar testnet. Click an address to see its full history.
 | Wallet | Address | What it does |
 |---|---|---|
 | Deployer | [`GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX`](https://stellar.expert/explorer/testnet/account/GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX) | Deployed the contracts. Admin of all three; guardian and mediator of the job escrow. |
-| Treasury | [`GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO`](https://stellar.expert/explorer/testnet/account/GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO) | Receives 80% of every fee. Also hands out free test money to new users. |
+| Treasury | [`GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO`](https://stellar.expert/explorer/testnet/account/GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO) | Receives 80% of every fee. Also hands out free test money to new users and pays out test-network swaps (the test swap pool). |
 | Community | [`GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5`](https://stellar.expert/explorer/testnet/account/GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5) | Receives 20% of every fee. |
 
 Private keys are never stored in this repository.
@@ -327,7 +330,7 @@ pnpm dev                       # http://localhost:3000
 
 In Supabase, run `supabase/RUN_THIS_IN_SUPABASE.sql` once in the SQL Editor. The contract addresses above are already in `.env.example`.
 
-Already running Senda? Run only the files you have not run yet, in order: `supabase/migrations/20261205000009_milestone_jobs.sql`, then `supabase/migrations/20261212000010_reactions.sql` (reactions on posts and chat messages). Both are safe to run twice. Until the reactions file is run, likes keep working as hearts and chats load without reactions. Reflector prices need no setup on testnet. Milestone jobs need a free Trustless Work API key in `TRUSTLESS_WORK_API_KEY`; without it the app works as before and simply does not offer milestones.
+Already running Senda? Run only the files you have not run yet, in order: `supabase/migrations/20261205000009_milestone_jobs.sql`, then `supabase/migrations/20261212000010_reactions.sql` (reactions on posts and chat messages). Both are safe to run twice. Until the reactions file is run, likes keep working as hearts and chats load without reactions. Reflector prices need no setup on testnet. Chat messages, typing dots, the "seen" checks and the bell update live once `SUPABASE_JWT_SECRET` is set; without it the app checks for news every few seconds and typing is not shown. Swaps at the market price need the faucet wallet's key (`FAUCET_TREASURY_SECRET`); without it swaps use the test exchange. Milestone jobs need a free Trustless Work API key in `TRUSTLESS_WORK_API_KEY`; without it the app works as before and simply does not offer milestones.
 
 Checks:
 
@@ -346,7 +349,8 @@ More detail: [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) for every setting, [`docs/
 src/app          pages and API routes
 src/lib/server   sign-in checks, payments, fees, job escrow, faucet (server only)
                  oracle.ts reads Reflector prices (market.ts holds the back-up sources),
-                 trustless.ts runs milestone escrows
+                 desk.ts runs the test swap pool, trustless.ts runs milestone escrows
+src/lib          shared rules with no network calls: prices, reactions, chat (seen and typing)
 src/lib/stellar  amounts, network settings, transaction building
 src/content/blog articles as plain files (no CMS): one file per article plus index.ts, the list.
                  The newest one is the "Latest from Senda" feature on the homepage and gets
@@ -375,6 +379,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Done | Full wallet activity, milestone jobs in XLM or USDC, sturdier sign-up and job offers |
 | Done | Reactions on posts and chats, a live notification count, live prices with back-up sources, new landing page and sign-up steps |
 | Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages (the articles are switched off for now) |
+| Done | Test-network swaps at the live market price with daily limits, typing dots and "seen" checks in chat, held job money read from Stellar |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |
@@ -390,3 +395,9 @@ Not ready for real money yet: the contracts have not had an independent audit, a
 - **RyanChris Ariego**, UX Project Manager
 
 Part of the Web3 Iloilo community.
+
+## Contact
+
+- X: [@SendaStellar](https://x.com/SendaStellar)
+- Facebook: [Senda on Facebook](https://www.facebook.com/profile.php?id=61597476959497)
+- Email: [sendastellar@gmail.com](mailto:sendastellar@gmail.com)
