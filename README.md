@@ -24,7 +24,8 @@ It runs on the Stellar test network today. Balances are free test money with no 
 |---|---|
 | Sign in with your email | A wallet is created for you. No passwords or seed words. Only you can approve a payment from it. |
 | Pick a username | Friends pay `@you` instead of a long wallet address. |
-| Send or request money | Pay anyone by username, or ask for money inside a chat. The other person taps **Pay** and the request turns into **Paid** once the money lands. |
+| Send or request money | Pay anyone by username from your wallet. |
+| Pay or request in a chat | In a one-to-one chat, the money button lets you **Pay** the other person or **Request** money from them. A payment leaves a short receipt line in the chat. A request shows a **Pay** button to the other person and turns into **Paid** once the money lands. |
 | Swap | Change XLM to USDC or back inside your own wallet at the live price. You see the exact amounts first, and Senda takes no fee. |
 | Tip a post | The creator is paid straight away. |
 | Sell a post | Mark a post as Premium and set your own price in USDC. The post stays visible to everyone; buyers become owners. Bidding is planned for later. |
@@ -34,10 +35,12 @@ It runs on the Stellar test network today. Balances are free test money with no 
 
 Every payment follows the same steps:
 
-1. The server builds the exact transaction and shows you a plain summary: who gets what, and the fee.
+1. The server builds the exact transaction and shows you a plain summary: who gets what, and the fees. Technical facts, such as contract addresses and the transaction reference, stay available under "More details" and "Receipt".
 2. Your wallet signs it. The server never holds your key and cannot sign for you.
 3. The server checks the signature matches the transaction it built, then sends it to the network.
 4. Nothing in the app is marked as paid until the network confirms it.
+
+Amounts are written short everywhere, in notifications too: `2 USDC`, not `2.0000000 USDC`.
 
 Senda never holds user money. Payments go wallet to wallet, and job payments sit in a public contract that Senda cannot withdraw from.
 
@@ -124,7 +127,7 @@ Senda takes a small fee, and the fee is split on-chain by Senda's own contract:
 
 | Payment | Fee | Recipient gets |
 |---|---|---|
-| Send, or pay a chat request | 0.5% | 99.5% |
+| Send, pay in a chat, or pay a chat request | 0.5% | 99.5% |
 | Tip | 2.5% | 97.5% |
 | Paid post | 2.5% | 97.5% |
 | Job payout | 2.5% | 97.5% |
@@ -155,7 +158,7 @@ Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`
 
 `CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J)
 
-- `pay(from, to, token, amount, kind)` sends the recipient their share and the fee to the treasury and community wallets, in one step. Used for sends, chat requests, tips and paid posts.
+- `pay(from, to, token, amount, kind)` sends the recipient their share and the fee to the treasury and community wallets, in one step. Used for sends, chat payments and requests, tips and paid posts.
 - `distribute(token)` pays out job fees that the escrow sent to the contract. Anyone can call it.
 - Rules it enforces: exactly `amount` leaves the payer, the fee is capped at 10%, shares always total 100%, only USDC and XLM are accepted, and the contract never keeps a payment.
 - The admin can change the fee rates (within the cap) and the recipient wallets, and can pause `pay`. The admin cannot touch anyone's payment. Upgrades wait 7 days.
@@ -342,6 +345,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 |---|---|
 | Done | Wallet, feed, chat, tips, paid posts, job payments, fee contract |
 | Done | Market prices from Reflector, milestone jobs on Trustless Work |
+| Done | Pay from a chat, a plainer confirm screen, shorter amounts |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |
