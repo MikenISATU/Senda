@@ -47,3 +47,20 @@ export function formatAmount(value: string | number | bigint, maxDecimals = 2): 
   const frac = f.slice(0, maxDecimals).replace(/0+$/, "");
   return `${w.startsWith("-") ? "-" : ""}${wholeFmt}${frac ? "." + frac : ""}`;
 }
+
+/**
+ * Removes padding zeros from amounts inside a sentence, so "You received 2.0000000 USDC"
+ * reads "You received 2 USDC". Only numbers written right before XLM or USDC are touched.
+ */
+export function tidyAmounts(text: string): string {
+  return text.replace(/(\d[\d,]*)\.(\d+)(?=\s?(?:XLM|USDC)\b)/g, (_m, whole: string, frac: string) => {
+    const f = frac.replace(/0+$/, "");
+    return f ? `${whole}.${f}` : whole;
+  });
+}
+
+/** A network fee given in stroops, as short text. Rounded up so the fee is never understated. */
+export function feeText(stroops: bigint | number | string): string {
+  const xlm = Math.ceil(Number(stroops) / 100) / 100_000;
+  return xlm.toFixed(5).replace(/\.?0+$/, "");
+}

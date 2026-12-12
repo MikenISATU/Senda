@@ -9,6 +9,7 @@ import { autoDistribute } from "@/lib/server/fees";
 import { db } from "@/lib/server/supabase";
 import { syncMilestoneJob, twConfig } from "@/lib/server/trustless";
 import { getPaymentHistory } from "@/lib/stellar/account";
+import { formatAmount } from "@/lib/stellar/amount";
 
 export const maxDuration = 60;
 
@@ -95,7 +96,7 @@ export const GET = route(async (req: NextRequest) => {
           indexed++;
           if (it.direction === "in") {
             const seen = await db().from("notifications").select("id").eq("profile_id", w.profile_id).eq("entity_id", it.txHash).maybeSingle();
-            if (!seen.data) await db().from("notifications").insert({ profile_id: w.profile_id, type: "payment", entity_type: "tx", entity_id: it.txHash, body: `You received ${it.amount} ${it.asset}` });
+            if (!seen.data) await db().from("notifications").insert({ profile_id: w.profile_id, type: "payment", entity_type: "tx", entity_id: it.txHash, body: `You received ${formatAmount(it.amount, 7)} ${it.asset}` });
           }
         }
       }

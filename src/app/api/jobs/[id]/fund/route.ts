@@ -6,7 +6,7 @@ import { createIntent } from "@/lib/server/intents";
 import { loadJob } from "@/lib/server/jobs";
 import { db, must } from "@/lib/server/supabase";
 import { getBalances } from "@/lib/stellar/account";
-import { formatAmount, toStroops } from "@/lib/stellar/amount";
+import { feeText, formatAmount, toStroops } from "@/lib/stellar/amount";
 import { assetContractId } from "@/lib/stellar/network";
 
 /**
@@ -52,11 +52,11 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
       title: `Lock ${formatAmount(amount, 7)} ${job.asset} in escrow`,
       lines: [
         { label: "Job", value: job.title },
-        { label: "Escrow contract", value: `${contractId.slice(0, 6)}...${contractId.slice(-6)}` },
-        { label: "Deadline", value: new Date(job.deadline).toUTCString() },
+        { label: "Escrow contract", value: `${contractId.slice(0, 6)}...${contractId.slice(-6)}`, detail: true },
+        { label: "Deadline", value: `${new Date(job.deadline).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC` },
         { label: "Release", value: "Only by your approval, review timeout, refund rules or mediator" },
       ],
-      feeNote: `Network fee up to ${(Number(tx.fee) / 1e7).toFixed(5)} XLM (includes Soroban resources)`,
+      feeNote: `Network fee up to ${feeText(tx.fee)} XLM`,
     },
   });
   await db().from("workflow_runs").insert({ workflow_key: "JOB_FUND", provider: "soroban", intent_id: intent.intentId, status: "prepared" });

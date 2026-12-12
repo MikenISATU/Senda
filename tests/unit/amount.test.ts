@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, fromStroops, splitFee, toSdkAmount, toStroops } from "@/lib/stellar/amount";
+import { feeText, formatAmount, fromStroops, splitFee, tidyAmounts, toSdkAmount, toStroops } from "@/lib/stellar/amount";
 
 describe("amount", () => {
   it("parses exact decimals to stroops", () => {
@@ -29,5 +29,25 @@ describe("amount", () => {
   it("formats", () => {
     expect(formatAmount("1234567.891", 2)).toBe("1,234,567.89");
     expect(formatAmount(10_000_000n)).toBe("1");
+  });
+  it("removes padding zeros from amounts in a sentence", () => {
+    expect(tidyAmounts("You received 2.0000000 USDC")).toBe("You received 2 USDC");
+    expect(tidyAmounts("You received a 1.5000000 XLM tip")).toBe("You received a 1.5 XLM tip");
+    expect(tidyAmounts("requested 1,250.0000000 USDC")).toBe("requested 1,250 USDC");
+    expect(tidyAmounts("@a sent 0.0000001 XLM to @b")).toBe("@a sent 0.0000001 XLM to @b");
+    expect(tidyAmounts("Network fee up to 0.00100 XLM")).toBe("Network fee up to 0.001 XLM");
+  });
+  it("leaves every other number alone", () => {
+    expect(tidyAmounts('New application for "Logo 2.0"')).toBe('New application for "Logo 2.0"');
+    expect(tidyAmounts("bought your post for $2.00")).toBe("bought your post for $2.00");
+    expect(tidyAmounts("100 USDC")).toBe("100 USDC");
+    expect(tidyAmounts("")).toBe("");
+  });
+  it("writes network fees short and never understates them", () => {
+    expect(feeText(100)).toBe("0.00001");
+    expect(feeText(10_000n)).toBe("0.001");
+    expect(feeText("12345")).toBe("0.00124");
+    expect(feeText(421_300)).toBe("0.04213");
+    expect(feeText(10_000_000)).toBe("1");
   });
 });

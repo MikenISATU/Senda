@@ -11,6 +11,7 @@ import { supabaseBrowser } from "@/lib/client/supabase";
 import type { PreparedIntent, PublicProfile } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 import { uploadFile } from "@/lib/client/upload";
+import { tidyAmounts } from "@/lib/stellar/amount";
 
 type Att = { id: string; file_name: string; mime: string; size_bytes: number; sha256: string | null; is_evidence: boolean };
 type PayReq = { id: string; requester_id: string; payer_id: string; asset: "XLM" | "USDC"; amount: string; note: string; status: "open" | "paid" | "declined" | "cancelled"; tx_hash: string | null };
@@ -27,7 +28,8 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const { run } = useTx();
-  const [asking, setAsking] = useState(false);
+  // The money panel under the messages: closed, paying the other person, or asking them for money.
+  const [money, setMoney] = useState<null | "pay" | "request">(null);
   const [reqAmount, setReqAmount] = useState("");
   const [reqAsset, setReqAsset] = useState<"USDC" | "XLM">("USDC");
   const [reqNote, setReqNote] = useState("");
@@ -82,8 +84,16 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
     setBusy(true); setErr(null);
     try {
       await api(`/api/conversations/${id}/requests`, { body: { amount: reqAmount, asset: reqAsset, note: reqNote } });
-      setAsking(false); setReqAmount(""); setReqNote(""); load();
+      setMoney(null); setReqAmount(""); setReqNote(""); load();
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+
+  /** Pay the other person directly. They review and confirm it like any other payment. */
+  function payNow() {
+    setErr(null);
+    const payment = { amount: reqAmount.trim(), asset: reqAsset, note: reqNote, idempotencyKey: crypto.randomUUID() };
+    setMoney(null);
+    run(() => api<PreparedIntent>(`/api/conversations/${id}/pay`, { body: payment }), { onConfirmed: () => { setReqAmount(""); setReqNote(""); setTimeout(load, 600); } });
   }
 
   async function act(r: PayReq, action: "pay" | "decline" | "cancel") {
@@ -102,6 +112,9 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
 
   if (!data) return err ? <Notice tone="danger">{err}</Notice> : <div className="p-4"><ListSkeleton rows={4} label="Loading messages" /></div>;
   const name = (sid: string | null) => data.members.find((m) => m.id === sid)?.username;
+  const me = profile?.username;
+  const other = data.members.find((m) => m.id !== profile?.id)?.username;
+  const sendFee = config?.sendFeeBps ? `${(config.sendFeeBps / 100).toFixed(2).replace(/\.?0+$/, "")}%` : null;
 
   return (
     <div className="flex min-h-[60dvh] flex-col">
@@ -114,7 +127,19 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
         {data.messages.length === 0 && <li className="text-center text-slate">Say hello.</li>}
         {data.messages.map((m) => {
           const mine = m.sender_id === profile?.id;
-          if (m.kind === "system") return <li key={m.id} className="text-center text-sm text-slate">{m.body}</li>;
+          if (m.kind === "system") {
+            // A payment made from this chat reads "@a sent 5 USDC to @b". Show it as a small receipt, worded for whoever is looking.
+            const paid = /^@\w+ sent .+ to @\w+/.test(m.body);
+            if (!paid) return <li key={m.id} className="text-center text-sm text-slate">{tidyAmounts(m.body)}</li>;
+            let line = tidyAmounts(m.body);
+            if (me && line.startsWith(`@${me} sent `)) line = `You sent ${line.slice(me.length + 7)}`;
+            else if (me) line = line.replace(new RegExp(` to @${me}(?=$|:)`), " to you");
+            return (
+              <li key={m.id} className="flex justify-center">
+                <p className="inline-flex max-w-[90%] items-start gap-1.5 rounded-2xl bg-mint-soft px-3 py-1.5 text-sm font-semibold text-mint-deep"><CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0" /> <span className="break-words">{line}</span></p>
+              </li>
+            );
+          }
           if (m.kind === "request" && m.request) {
             const q = m.request;
             const iPay = q.payer_id === profile?.id;
@@ -170,9 +195,16 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
             {pending.map((a) => <li key={a.id} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm ring-1 ring-line">{a.file_name}<button type="button" aria-label={`Remove ${a.file_name}`} onClick={() => setPending(pending.filter((x) => x.id !== a.id))}><X size={14} /></button></li>)}
           </ul>
         )}
-        {asking && (
+        {money && (
           <div className="mb-3 rounded-2xl bg-white p-3 ring-1 ring-line">
-            <p className="mb-2 text-sm font-semibold">Request money</p>
+            <div role="group" aria-label="Pay or request" className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-cloud p-1">
+              {(["pay", "request"] as const).map((m) => (
+                <button key={m} type="button" aria-pressed={money === m} onClick={() => setMoney(m)} className={`min-h-10 rounded-full px-3 text-sm font-semibold ${money === m ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-slate hover:text-ink"}`}>
+                  {m === "pay" ? "Pay" : "Request"}
+                </button>
+              ))}
+            </div>
+            <p className="mb-2 text-sm font-semibold">{money === "pay" ? `Pay ${other ? `@${other}` : "this person"}` : `Ask ${other ? `@${other}` : "this person"} for money`}</p>
             <div className="grid gap-2 sm:grid-cols-[8rem_6.5rem_1fr]">
               <label htmlFor="req-amt" className="sr-only">Amount</label>
               <input id="req-amt" className="field tabular" inputMode="decimal" placeholder="0.00" value={reqAmount} onChange={(e) => setReqAmount(e.target.value)} />
@@ -181,16 +213,21 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
               <label htmlFor="req-note" className="sr-only">What it's for</label>
               <input id="req-note" className="field" placeholder="What's it for? (optional)" maxLength={140} value={reqNote} onChange={(e) => setReqNote(e.target.value)} />
             </div>
-            {!!config?.sendFeeBps && <p className="hint">Senda fee {(config.sendFeeBps / 100).toFixed(2).replace(/\.?0+$/, "")}% comes off the amount when it is paid.</p>}
+            <p className="hint">
+              {money === "pay" ? "You'll see the details and confirm before anything is sent." : "They can pay or decline in this chat."}
+              {sendFee && (money === "pay" ? ` Senda fee ${sendFee} is taken from the amount.` : ` Senda fee ${sendFee} comes off the amount when it is paid.`)}
+            </p>
             <div className="mt-2 flex gap-2">
-              <button type="button" className="btn-primary" disabled={busy || !reqAmount} onClick={requestMoney}>Send request</button>
-              <button type="button" className="btn-ghost" onClick={() => setAsking(false)}>Cancel</button>
+              {money === "pay"
+                ? <button type="button" className="btn-primary" disabled={busy || !reqAmount.trim()} onClick={payNow}>Continue</button>
+                : <button type="button" className="btn-primary" disabled={busy || !reqAmount.trim()} onClick={requestMoney}>Send request</button>}
+              <button type="button" className="btn-ghost" onClick={() => setMoney(null)}>Cancel</button>
             </div>
           </div>
         )}
         <div className="flex gap-2">
           {data.conversation.kind === "dm" && data.members.length === 2 && (
-            <button type="button" className="btn-outline px-3" aria-label="Request money" aria-expanded={asking} onClick={() => setAsking((v) => !v)}><HandCoins size={18} /></button>
+            <button type="button" className="btn-outline px-3" aria-label="Pay or request money" title="Pay or request money" aria-expanded={!!money} onClick={() => setMoney((v) => (v ? null : "pay"))}><HandCoins size={18} /></button>
           )}
           <label className="btn-outline cursor-pointer px-3" aria-label="Attach files"><Paperclip size={18} /><input type="file" multiple className="sr-only" onChange={(e) => { attach(e.target.files); e.target.value = ""; }} /></label>
           <label htmlFor="msg" className="sr-only">Message</label>

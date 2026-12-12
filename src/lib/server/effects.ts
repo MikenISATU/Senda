@@ -50,6 +50,14 @@ export async function onConfirmed(intent: IntentRow, result: SubmitResult) {
           await db().from("messages").insert({ conversation_id: row.conversation_id, sender_id: null, kind: "system", body: `Request paid: ${Number(row.amount)} ${row.asset}. Tx ${hash.slice(0, 10)}...` });
         }
       }
+      if (p.chatPay && p.conversationId && !p.requestId && p.recipientProfileId) {
+        // Paid from inside a chat: leave a line there so both people see it. Runs once (see intents.ts).
+        const { data: people } = await db().from("profiles").select("id, username").in("id", [intent.profile_id, p.recipientProfileId]);
+        const handle = (id: string) => (people as { id: string; username: string | null }[] | null)?.find((x) => x.id === id)?.username ?? "someone";
+        const note = p.chatNote ? `: ${p.chatNote}` : "";
+        await db().from("messages").insert({ conversation_id: p.conversationId, sender_id: null, kind: "system", body: `@${handle(intent.profile_id)} sent ${p.gross} ${p.asset} to @${handle(p.recipientProfileId)}${note}` });
+        await db().from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", p.conversationId);
+      }
       if (p.recipientProfileId) {
         const { data: existing } = await db().from("notifications").select("id").eq("profile_id", p.recipientProfileId).eq("entity_id", hash).maybeSingle();
         if (!existing) {

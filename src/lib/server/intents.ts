@@ -1,5 +1,6 @@
 import "server-only";
 import { Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
+import { feeText } from "@/lib/stellar/amount";
 import { horizon, network } from "@/lib/stellar/network";
 import { attachSignature, lookupClassic, pollSoroban, submitClassic, submitSoroban, type SubmitResult } from "@/lib/stellar/tx";
 import type { Caller } from "./auth";
@@ -14,7 +15,8 @@ export type Provider = "stellar" | "soroban";
 
 export type Summary = {
   title: string;
-  lines: { label: string; value: string }[];
+  /** `detail` lines are technical facts. The review screen keeps them under "More details". */
+  lines: { label: string; value: string; detail?: boolean }[];
   network: string;
   feeNote: string;
 };
@@ -57,7 +59,7 @@ export async function createIntent(args: {
   const summary: Summary = {
     ...args.summary,
     network: n.isTestnet ? "Test mode, no real money" : "Live",
-    feeNote: args.summary.feeNote ?? `Network fee up to ${(Number(args.tx.fee) / 1e7).toFixed(5)} XLM`,
+    feeNote: args.summary.feeNote ?? `Network fee up to ${feeText(args.tx.fee)} XLM`,
   };
   const row = must(
     await db()

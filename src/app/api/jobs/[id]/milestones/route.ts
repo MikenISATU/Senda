@@ -11,7 +11,7 @@ import {
   loadMilestones, loadTwEscrow, parseEscrowTx, requireTw, syncMilestoneJob, type EscrowStep,
 } from "@/lib/server/trustless";
 import { getBalances } from "@/lib/stellar/account";
-import { formatAmount, fromStroops, toStroops } from "@/lib/stellar/amount";
+import { feeText, formatAmount, fromStroops, toStroops } from "@/lib/stellar/amount";
 import { pollSoroban } from "@/lib/stellar/tx";
 import { scValToNative, type xdr } from "@stellar/stellar-sdk";
 
@@ -66,7 +66,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
   let step: EscrowStep = "action";
   let built: { unsignedXdr: string; txHash: string; contractId?: string | null };
   let title: string;
-  let lines: { label: string; value: string }[] = [{ label: "Job", value: job.title }];
+  let lines: { label: string; value: string; detail?: boolean }[] = [{ label: "Job", value: job.title }];
   const payload: Record<string, unknown> = { jobId: id, step: b.action };
   let escrow = await loadTwEscrow(id);
 
@@ -104,7 +104,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
     }
     const contractId = escrow.contract_id!;
     payload.contractId = contractId;
-    lines.push({ label: "Escrow contract", value: short(contractId) });
+    lines.push({ label: "Escrow contract", value: short(contractId), detail: true });
 
     if (b.action === "fund") {
       if (role !== "client") throw forbidden("Only the client locks the payment.");
@@ -171,7 +171,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
   return ok(
     await createIntent({
       caller: c, kind: "milestone_escrow", provider: "soroban", tx, payload,
-      summary: { title, lines, feeNote: `Network fee up to ${(Number(tx.fee) / 1e7).toFixed(5)} XLM (includes Soroban resources)` },
+      summary: { title, lines, feeNote: `Network fee up to ${feeText(tx.fee)} XLM` },
     }),
   );
 });

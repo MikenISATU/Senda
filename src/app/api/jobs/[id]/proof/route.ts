@@ -39,7 +39,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
       caller: c, kind: "escrow_action", provider: "soroban", tx,
       // The proof message is posted to chat only after the hash is confirmed on-chain.
       payload: { jobId: id, action: "submit_proof", proofHash, note: b.note, attachmentIds: atts.map((a) => a.id), freelancerId: c.profile.id, conversationId: convId },
-      summary: { title: "Record proof of work on-chain", lines: [{ label: "Evidence hash", value: `${proofHash.slice(0, 16)}...` }, { label: "Files", value: String(atts.length) }, { label: "Payment", value: "Not released by this step" }] },
+      summary: { title: "Submit proof of work", lines: [{ label: "Files", value: String(atts.length) }, { label: "Payment", value: "Not released by this step" }, { label: "Evidence hash", value: `${proofHash.slice(0, 16)}...`, detail: true }] },
     }),
   );
 });

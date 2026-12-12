@@ -23,9 +23,9 @@ export const POST = route(async (req: NextRequest) => {
       summary: {
         title: "Enable USDC",
         lines: [
-          { label: "Asset", value: "USDC" },
-          { label: "Issuer", value: `${issuer.slice(0, 6)}...${issuer.slice(-6)} (${network().isTestnet ? "Circle testnet" : "configured issuer"})` },
-          { label: "Reserve", value: "Locks 0.5 XLM while enabled" },
+          { label: "What this does", value: "Lets your wallet hold USDC" },
+          { label: "Cost", value: "Sets aside 0.5 XLM while USDC is on" },
+          { label: "Issuer", value: `${issuer.slice(0, 6)}...${issuer.slice(-6)} (${network().isTestnet ? "Circle testnet" : "configured issuer"})`, detail: true },
         ],
       },
     }),

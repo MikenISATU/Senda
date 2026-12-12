@@ -8,7 +8,7 @@ export type PublicConfig = {
   realtime: boolean;
   prices: boolean; milestonesConfigured: boolean;
 };
-export type Summary = { title: string; lines: { label: string; value: string }[]; network: string; feeNote: string };
+export type Summary = { title: string; lines: { label: string; value: string; detail?: boolean }[]; network: string; feeNote: string };
 export type PreparedIntent = { intentId: string; hash: string; expiresAt: string; summary: Summary; signer: string };
 export type IntentStatus = { intentId: string; kind: string; status: "prepared" | "submitted" | "confirmed" | "failed" | "expired"; hash: string; error: string | null; explorerUrl: string | null; summary: Summary };
 export type Media = { id: string; mime: string; url: string | null };

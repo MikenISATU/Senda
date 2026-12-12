@@ -78,7 +78,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
       payload: { jobId: id, action: b.action },
       summary: {
         title: TITLES[b.action],
-        lines: [{ label: "Job", value: job.title }, { label: "Escrowed", value: `${onchain.amount} ${esc.asset}` }, { label: "On-chain status", value: onchain.status }, ...extra],
+        lines: [{ label: "Job", value: job.title }, { label: "Held for this job", value: `${formatAmount(onchain.amount, 7)} ${esc.asset}` }, { label: "Escrow status", value: onchain.status, detail: true }, ...extra],
       },
     }),
   );
