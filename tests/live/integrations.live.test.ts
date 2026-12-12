@@ -1,8 +1,12 @@
 /**
- * Live checks for the two Stellar ecosystem tools Senda builds on.
+ * Live checks for the Stellar ecosystem tools Senda builds on, and for its test swap pool.
  *
  *   Reflector (price oracle): read on testnet with the same server code the
  *   app uses. Needs nothing.
+ *
+ *   Test swap pool: a swap each way on testnet at the live market price, built
+ *   and checked by the same server code the app uses, with a throw-away pool
+ *   wallet. Needs nothing.
  *
  *   Trustless Work (milestone escrow): a whole milestone job on testnet, each
  *   step built by their API, checked by Senda's guard, signed like the app
@@ -16,6 +20,7 @@
 import { randomUUID } from "node:crypto";
 import { Keypair, type Transaction } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
+import { deskPrices, deskRate, deskReceive, readDeskTx, withinMarket } from "@/lib/server/desk";
 import { getPrices } from "@/lib/server/oracle";
 import { marketCheck, quoteSwap } from "@/lib/server/swap";
 import {
@@ -24,8 +29,8 @@ import {
 import { valueIn } from "@/lib/prices";
 import { getBalances } from "@/lib/stellar/account";
 import { toStroops } from "@/lib/stellar/amount";
-import { asset } from "@/lib/stellar/network";
-import { attachSignature, buildChangeTrustTx, buildPaymentTx, submitClassic } from "@/lib/stellar/tx";
+import { asset, network } from "@/lib/stellar/network";
+import { attachSignature, buildChangeTrustTx, buildDeskSwapTx, buildPaymentTx, buildSwapTx, submitClassic } from "@/lib/stellar/tx";
 
 async function fresh(): Promise<Keypair> {
   const kp = Keypair.random();
@@ -70,6 +75,65 @@ describe("live testnet: Reflector price oracle", () => {
     expect(Number(m!.rate)).toBeGreaterThan(0);
     expect(Number.isFinite(m!.gapPercent)).toBe(true);
     console.log(`Swap 10 XLM: exchange gives ${q.rate} USDC per XLM, market is ${m!.rate} (${m!.gapPercent}%${m!.warn ? ", warning shown" : ""})`);
+  });
+});
+
+describe("live testnet: test swap pool (swaps at the live market price)", () => {
+  it("swaps both ways for exactly the market amount, and only with the pool's signature", async () => {
+    // A throw-away pool and a throw-away person, both made for this run.
+    const [pool, person] = await Promise.all([fresh(), fresh()]);
+    const n = network();
+    const bal = async (a: string) => { const b = await getBalances(a); return { xlm: toStroops(b.xlm), usdc: toStroops(b.usdc ?? "0") }; };
+    for (const kp of [pool, person]) expect((await submitClassic(sign(await buildChangeTrustTx(kp.publicKey(), asset("USDC")), kp))).status).toBe("confirmed");
+    // The pool gets its test USDC from the test network's own exchange.
+    const fill = await quoteSwap("XLM", "20");
+    expect((await submitClassic(sign(await buildSwapTx(pool.publicKey(), { send: asset("XLM"), sendStroops: fill.send, receive: asset("USDC"), minReceiveStroops: fill.minReceive, path: fill.path }), pool))).status).toBe("confirmed");
+
+    const prices = deskPrices(await getPrices(true));
+    expect(prices, "a fresh market price").toBeTruthy();
+    const check = (tx: Transaction) => readDeskTx(tx.toXDR(), person.publicKey(), pool.publicKey(), { passphrase: n.passphrase, usdcIssuer: n.usdcIssuer });
+
+    // XLM to USDC.
+    const send = toStroops("10");
+    const receive = deskReceive(send, "XLM", prices!);
+    const build = () => buildDeskSwapTx(person.publicKey(), pool.publicKey(), { send: asset("XLM"), sendStroops: send, receive: asset("USDC"), receiveStroops: receive });
+
+    // Signed by the person only: the network fails the whole transaction and no money moves.
+    const [p0, u0] = [await bal(pool.publicKey()), await bal(person.publicKey())];
+    const alone = await submitClassic(sign(await build(), person));
+    expect(alone.status).toBe("failed");
+    expect(await bal(pool.publicKey())).toEqual(p0);
+    expect((await bal(person.publicKey())).usdc).toBe(u0.usdc);
+
+    // Signed by both, after the same checks the server runs before the pool signs.
+    const tx = await build();
+    const read = check(tx);
+    expect(read).toEqual({ from: "XLM", to: "USDC", send, receive });
+    expect(withinMarket(read, prices!)).toBe(true);
+    const both = sign(tx, person);
+    both.sign(pool);
+    const done = await submitClassic(both);
+    expect(done.status, "error" in done ? done.error : "").toBe("confirmed");
+    const [p1, u1] = [await bal(pool.publicKey()), await bal(person.publicKey())];
+    expect(u1.usdc - u0.usdc).toBe(receive);
+    expect(p0.usdc - p1.usdc).toBe(receive);
+    expect(p1.xlm - p0.xlm).toBe(send);
+
+    // USDC back to XLM.
+    const back = toStroops("1");
+    const backReceive = deskReceive(back, "USDC", prices!);
+    const tx2 = await buildDeskSwapTx(person.publicKey(), pool.publicKey(), { send: asset("USDC"), sendStroops: back, receive: asset("XLM"), receiveStroops: backReceive });
+    expect(withinMarket(check(tx2), prices!)).toBe(true);
+    const both2 = sign(tx2, person);
+    both2.sign(pool);
+    expect((await submitClassic(both2)).status).toBe("confirmed");
+    const [p2, u2] = [await bal(pool.publicKey()), await bal(person.publicKey())];
+    expect(u1.usdc - u2.usdc).toBe(back);
+    expect(p2.usdc - p1.usdc).toBe(back);
+    expect(p1.xlm - p2.xlm).toBe(backReceive);
+
+    const market = await marketCheck(await quoteSwap("XLM", "10"));
+    console.log(`Test swap pool: 10 XLM -> ${Number(receive) / 1e7} USDC and 1 USDC -> ${Number(backReceive) / 1e7} XLM, both exact at the ${prices!.source} price (1 XLM = ${deskRate("XLM", prices!)} USDC). The test exchange is ${market?.gapPercent}% away from that price. Tx ${done.hash}`);
   });
 });
 

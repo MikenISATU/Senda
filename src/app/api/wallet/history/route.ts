@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/server/auth";
+import { DESK_NAME, deskAddress } from "@/lib/server/desk";
 import { env } from "@/lib/server/env";
 import { ok, route } from "@/lib/server/http";
 import { db } from "@/lib/server/supabase";
@@ -27,7 +28,8 @@ export const GET = route(async (req: NextRequest) => {
   const c = await requireUser(req);
   if (!c.wallet) return ok({ items: [] });
   const cursor = req.nextUrl.searchParams.get("cursor") ?? undefined;
-  const page = await getPaymentHistory(c.wallet, 25, cursor);
+  const pool = deskAddress();
+  const page = await getPaymentHistory(c.wallet, 25, cursor, pool);
 
   const addrs = [...new Set(page.items.map((i) => i.counterparty).filter((a): a is string => !!a && a.startsWith("G")))];
   const names: Record<string, string> = {};
@@ -38,10 +40,16 @@ export const GET = route(async (req: NextRequest) => {
 
   // What each contract payment was for, from Senda's own record of the transaction. Best effort: history still loads without it.
   const kinds: Record<string, string> = {};
-  const hashes = [...new Set(page.items.filter((i) => i.type === "contract").map((i) => i.txHash))];
+  // Half of a swap with the test swap pool can land alone at the edge of a page. Those rows are labelled as a swap too.
+  const poolSwaps = new Set<string>();
+  const withPool = (i: { type: string; counterparty: string | null }) => !!pool && i.type === "payment" && i.counterparty === pool;
+  const hashes = [...new Set(page.items.filter((i) => i.type === "contract" || withPool(i)).map((i) => i.txHash))];
   if (hashes.length) {
-    const { data } = await db().from("tx_intents").select("tx_hash, kind").in("tx_hash", hashes).eq("status", "confirmed");
-    for (const r of (data ?? []) as { tx_hash: string; kind: string }[]) kinds[r.tx_hash] = r.kind;
+    const { data } = await db().from("tx_intents").select("tx_hash, kind, desk:payload->>desk").in("tx_hash", hashes).eq("status", "confirmed");
+    for (const r of (data ?? []) as unknown as { tx_hash: string; kind: string; desk: string | null }[]) {
+      kinds[r.tx_hash] = r.kind;
+      if (r.desk === "true") poolSwaps.add(r.tx_hash);
+    }
   }
   const e = env();
   const contractName = (address: string | null) =>
@@ -55,8 +63,8 @@ export const GET = route(async (req: NextRequest) => {
     items: page.items.map((i) => ({
       ...i,
       counterpartyUsername: i.counterparty ? names[i.counterparty] ?? null : null,
-      counterpartyLabel: contractName(i.counterparty),
-      label: i.type === "contract" ? (WHAT[kinds[i.txHash]]?.[i.direction] ?? (i.counterparty?.startsWith("C") ? "Job payment" : "Payment")) : null,
+      counterpartyLabel: withPool(i) && poolSwaps.has(i.txHash) ? DESK_NAME : contractName(i.counterparty),
+      label: i.type === "contract" ? (WHAT[kinds[i.txHash]]?.[i.direction] ?? (i.counterparty?.startsWith("C") ? "Job payment" : "Payment")) : withPool(i) && poolSwaps.has(i.txHash) ? "Swap" : null,
       explorerUrl: `${explorer}/tx/${i.txHash}`,
     })),
     next: page.next ?? null,

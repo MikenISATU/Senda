@@ -26,7 +26,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 | Pick a username | Friends pay `@you` instead of a long wallet address. |
 | Send or request money | Pay anyone by username from your wallet. |
 | Pay or request in a chat | In a one-to-one chat, the money button lets you **Pay** the other person or **Request** money from them. A payment leaves a short receipt line in the chat. A request shows a **Pay** button to the other person and turns into **Paid** once the money lands. |
-| Swap | Change XLM to USDC or back inside your own wallet at the live price. You see the exact amounts first, and Senda takes no fee. |
+| Swap | Change XLM to USDC or back inside your own wallet at the live market price. You see the exact amounts first, and Senda takes no fee. |
 | Tip a post | The creator is paid straight away. |
 | Sell a post | Mark a post as Premium and set your own price in USDC. The post stays visible to everyone; buyers become owners. Bidding is planned for later. |
 | Apply for a job | Open a job, say why you're a fit and, if you like, name your price. The client sends an offer, you open the job to accept it, and it then shows under your jobs. |
@@ -206,7 +206,7 @@ Where it shows up:
 
 - **Wallet.** Each balance shows its value, and you choose the currency.
 - **Send and post a job.** The amount you type shows its value as you type.
-- **Swap.** The exchange price is shown next to the market price, on the form and again on the review screen. A swap more than 3% worse than the market price gets a clear warning before you approve it.
+- **Swap.** On the test network a swap is done at the live market price itself (see "Swaps on the test network" below). When a swap uses Stellar's exchange instead, the exchange price is shown next to the market price, on the form and again on the review screen, and a swap more than 3% worse than the market price gets a clear warning before you approve it.
 
 How it is built ([`src/lib/server/oracle.ts`](src/lib/server/oracle.ts)):
 
@@ -215,8 +215,16 @@ How it is built ([`src/lib/server/oracle.ts`](src/lib/server/oracle.ts)):
 - Prices are refreshed every 30 seconds while the app is open.
 - **Back-up sources.** If Reflector has no price from the last 15 minutes, Senda asks [GeckoTerminal](https://www.geckoterminal.com/stellar/pools) for the price of the real XLM and USDC tokens on Stellar, and then [CoinGecko](https://www.coingecko.com/en/coins/stellar) ([`src/lib/server/market.ts`](src/lib/server/market.ts)). Both are free, need no key and are only read. An answer that is incomplete or absurd is thrown away. The app shows which source the price came from.
 - If no source answers, the last good prices stay for up to 30 minutes, then the estimates disappear. Every payment still works.
-- Prices are estimates for display. They never change how much is sent or received.
-- On the test network the swap itself still runs on Stellar's test exchange, whose offers are placed by anyone and can be far from the real market. Senda shows the live market price next to it and says so when the two differ.
+- Prices are estimates for display. They never change how much is sent or received, with one exception: test-network swaps with Senda's test swap pool are done at this price.
+**Swaps on the test network** ([`src/lib/server/desk.ts`](src/lib/server/desk.ts)):
+
+Stellar's test exchange has only a few stray offers, placed by anyone, so its prices are far from the real market (it has paid about 2.4 USDC for 1 XLM while the market price was about 0.12). On the test network Senda therefore swaps XLM and USDC itself, at the live market price above, from the wallet that also runs the test-money faucet. This is the "Senda test swap pool".
+
+- One transaction, two payments: you pay the pool, the pool pays you. Both happen or neither does. You get exactly the amount on the review screen, and Senda takes no fee.
+- You sign in your own wallet. The server then adds the pool's signature, and only when all of these are true: it is the test network; the transaction is one the server built and stored, and it is exactly those two payments (read again from the stored bytes); the price is less than 20 minutes old and the pay-out is not above it (2% leeway for a price that moved while you were reading); the swap is inside the daily limits; and the pool keeps its reserve so the faucet still works.
+- Limits, changeable in the settings: 25 US dollars of swaps per person per day, 150 for everyone per day, and a reserve of 200 USDC and 300 XLM that swaps never touch.
+- When the pool can't do a swap (limit reached, pool low, no fresh price), the form says why and uses the test exchange, with the same price comparison and warning as before.
+- The pool never runs on mainnet. There, swaps use Stellar's built-in exchange with a 1% price guard.
 
 ### Trustless Work (milestone escrow)
 

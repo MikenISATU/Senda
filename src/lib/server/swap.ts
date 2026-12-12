@@ -21,14 +21,20 @@ export type SwapQuote = {
 
 export const other = (c: AssetCode): AssetCode => (c === "XLM" ? "USDC" : "XLM");
 
+/** The amount typed into the swap form, checked. Throws a plain message when it can't be used. */
+export function parseSend(from: AssetCode, amount: string): bigint {
+  let send: bigint;
+  try { send = toStroops(amount); } catch { throw bad("Enter an amount, for example 10."); }
+  if (send < toStroops(MIN_SEND[from])) throw bad(`The smallest swap is ${MIN_SEND[from]} ${from}.`);
+  return send;
+}
+
 /**
  * Best price right now on Stellar's built-in exchange for swapping between
  * XLM and USDC. Throws a plain message when the swap can't be done.
  */
 export async function quoteSwap(from: AssetCode, amount: string): Promise<SwapQuote> {
-  let send: bigint;
-  try { send = toStroops(amount); } catch { throw bad("Enter an amount, for example 10."); }
-  if (send < toStroops(MIN_SEND[from])) throw bad(`The smallest swap is ${MIN_SEND[from]} ${from}.`);
+  const send = parseSend(from, amount);
   const to = other(from);
   const page = await horizon().strictSendPaths(asset(from), fromStroops(send), [asset(to)]).call().catch(() => null);
   const best = (page?.records ?? [])
@@ -42,7 +48,7 @@ export async function quoteSwap(from: AssetCode, amount: string): Promise<SwapQu
 }
 
 /** Can this wallet make the swap? Throws a plain message if not. */
-export async function assertCanSwap(address: string, q: SwapQuote) {
+export async function assertCanSwap(address: string, q: Pick<SwapQuote, "from" | "to" | "send">) {
   const b = await getBalances(address);
   if (!b.exists) throw bad("Your wallet isn't active yet. Add some test money first.");
   if (q.to === "USDC" && b.usdc === null) throw bad("Turn on USDC in your wallet first, then swap.");

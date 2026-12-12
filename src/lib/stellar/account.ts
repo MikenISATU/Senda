@@ -92,15 +92,37 @@ function plain(stroops: bigint): string {
  * paid whom. Each such record becomes one row per currency: the net amount that
  * left or reached this wallet, with the main other party.
  */
-export function historyFromRecords(records: Record<string, unknown>[], address: string, issuer: string): HistoryItem[] {
+export function historyFromRecords(records: Record<string, unknown>[], address: string, issuer: string, swapPool?: string | null): HistoryItem[] {
   const items: HistoryItem[] = [];
   const codeOf = (type?: string, code?: string, iss?: string) => (type === "native" ? "XLM" : code === "USDC" && iss === issuer ? "USDC" : code ?? "OTHER");
+  // A swap with the test swap pool is two payments in one transaction: this wallet pays
+  // the pool and the pool pays this wallet. Find those pairs so each shows as one swap.
+  const poolLegs = new Map<string, { paid?: Record<string, string>; got?: Record<string, string> }>();
+  if (swapPool && swapPool !== address) {
+    for (const r of records) {
+      const rec = r as Record<string, string>;
+      if (rec.type !== "payment" || !rec.transaction_hash) continue;
+      const pair = poolLegs.get(rec.transaction_hash) ?? {};
+      if (rec.from === address && rec.to === swapPool) pair.paid = rec;
+      else if (rec.from === swapPool && rec.to === address) pair.got = rec;
+      else continue;
+      poolLegs.set(rec.transaction_hash, pair);
+    }
+  }
   for (const r of records) {
     const rec = r as Record<string, string>;
     const type = rec.type;
     const base = { txHash: rec.transaction_hash, createdAt: rec.created_at };
     const assetCode = codeOf(rec.asset_type, rec.asset_code, rec.asset_issuer);
-    if (type === "create_account") {
+    const pair = type === "payment" ? poolLegs.get(rec.transaction_hash) : undefined;
+    if (pair?.paid && pair.got && codeOf(pair.paid.asset_type, pair.paid.asset_code, pair.paid.asset_issuer) !== codeOf(pair.got.asset_type, pair.got.asset_code, pair.got.asset_issuer)) {
+      if (rec !== pair.got) continue; // the pay-in half is folded into the row for the pay-out half
+      items.push({
+        id: rec.id, ...base, type: "swap",
+        direction: "in", asset: assetCode, amount: rec.amount, counterparty: null,
+        paid: `${Number(pair.paid.amount)} ${codeOf(pair.paid.asset_type, pair.paid.asset_code, pair.paid.asset_issuer)}`,
+      });
+    } else if (type === "create_account") {
       items.push({
         id: rec.id, ...base, type,
         direction: rec.account === address ? "in" : "out", asset: "XLM", amount: rec.starting_balance,
@@ -153,13 +175,13 @@ export function historyFromRecords(records: Record<string, unknown>[], address: 
 }
 
 /** Payment-like operations for an account (newest first), including money moved by contract calls. */
-export async function getPaymentHistory(address: string, limit = 30, cursor?: string): Promise<{ items: HistoryItem[]; next?: string }> {
+export async function getPaymentHistory(address: string, limit = 30, cursor?: string, swapPool?: string | null): Promise<{ items: HistoryItem[]; next?: string }> {
   let q = horizon().payments().forAccount(address).order("desc").limit(limit);
   if (cursor) q = q.cursor(cursor);
   try {
     const page = await q.call();
     const last = page.records[page.records.length - 1];
-    return { items: historyFromRecords(page.records as unknown as Record<string, unknown>[], address, network().usdcIssuer), next: last?.paging_token };
+    return { items: historyFromRecords(page.records as unknown as Record<string, unknown>[], address, network().usdcIssuer, swapPool), next: last?.paging_token };
   } catch (e) {
     if ((e as { response?: { status?: number } })?.response?.status === 404) return { items: [] };
     throw e;

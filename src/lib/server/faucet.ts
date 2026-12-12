@@ -22,7 +22,8 @@ export type FaucetStatus = {
   recent: { id: string; asset: string; amount: string; kind: string; status: string; tx_hash: string | null; created_at: string }[];
 };
 
-function treasury(): Keypair | null {
+/** The test-network faucet wallet. Its secret never leaves the server. */
+export function treasury(): Keypair | null {
   const s = env().FAUCET_TREASURY_SECRET;
   if (!s) return null;
   const kp = Keypair.fromSecret(s);

@@ -72,6 +72,23 @@ export async function buildSwapTx(source: string, a: { send: Asset; sendStroops:
     .build();
 }
 
+/**
+ * A swap with Senda's test swap pool at a fixed price: the user pays the pool
+ * and the pool pays the user, in one transaction. Both payments happen or
+ * neither does. The user is the transaction source (and pays the network
+ * fee); the pool only has to sign for its own payment.
+ */
+export async function buildDeskSwapTx(source: string, pool: string, a: { send: Asset; sendStroops: bigint; receive: Asset; receiveStroops: bigint }): Promise<Transaction> {
+  if (a.sendStroops <= 0n || a.receiveStroops <= 0n) throw new TxBuildError("Invalid swap amount.");
+  if (pool === source) throw new TxBuildError("You cannot swap with yourself.");
+  const acct = await sourceAccount(source);
+  return new TransactionBuilder(acct, { fee: CLASSIC_FEE, networkPassphrase: network().passphrase })
+    .setTimeout(TX_TIMEOUT_SECONDS)
+    .addOperation(Operation.payment({ destination: pool, asset: a.send, amount: toSdkAmount(a.sendStroops) }))
+    .addOperation(Operation.payment({ source: pool, destination: source, asset: a.receive, amount: toSdkAmount(a.receiveStroops) }))
+    .build();
+}
+
 export async function buildChangeTrustTx(source: string, asset: Asset): Promise<Transaction> {
   const acct = await sourceAccount(source);
   return new TransactionBuilder(acct, { fee: CLASSIC_FEE, networkPassphrase: network().passphrase })

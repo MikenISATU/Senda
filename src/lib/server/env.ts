@@ -69,6 +69,13 @@ const schema = z.object({
   FAUCET_DAILY_TREASURY_CAP: num(500),
   FAUCET_MAX_CLAIMS_PER_IP_PER_DAY: num(3),
 
+  // Test-network swaps at the live market price, paid from the faucet wallet (see lib/server/desk.ts).
+  SWAP_DESK_ENABLED: bool(true),
+  SWAP_DESK_USER_DAILY_USD: num(25),
+  SWAP_DESK_DAILY_USD: num(150),
+  SWAP_DESK_RESERVE_USDC: num(200),
+  SWAP_DESK_RESERVE_XLM: num(300),
+
   CRON_SECRET: optional,
   IP_HASH_SALT: optional,
 });

@@ -4,6 +4,7 @@ import { feeText } from "@/lib/stellar/amount";
 import { horizon, network } from "@/lib/stellar/network";
 import { attachSignature, lookupClassic, pollSoroban, submitClassic, submitSoroban, type SubmitResult } from "@/lib/stellar/tx";
 import type { Caller } from "./auth";
+import { cosignDeskSwap, DeskRefused, isDeskIntent } from "./desk";
 import { conflict, forbidden, HttpError, notFound } from "./http";
 import { db, must } from "./supabase";
 import { onConfirmed, onFailed } from "./effects";
@@ -116,6 +117,19 @@ export async function submitIntent(caller: Caller, intentId: string, signatureHe
   ) as { id: string }[];
   if (!claimed.length) return publicIntent(await loadIntent(intentId, caller.profile.id));
   await db().from("workflow_runs").update({ status: "submitted", tx_hash: intent.tx_hash }).eq("intent_id", intent.id);
+
+  if (isDeskIntent(intent.payload)) {
+    // A swap with the test swap pool. The pool signs its side only now: after the user's
+    // signature was verified and this swap was claimed, and only if every check in desk.ts passes.
+    try {
+      await cosignDeskSwap(intent, signed);
+    } catch (e) {
+      // Nothing was sent, and without the pool's signature the transaction can never be valid.
+      if (!(e instanceof DeskRefused)) console.error("[intent] pool signing error", intent.id, (e as Error).message);
+      const error = e instanceof DeskRefused ? e.message : "The swap could not be completed. Nothing moved. Please try again.";
+      return applyResult({ ...intent, status: "submitted" }, { status: "failed", hash: intent.tx_hash, error });
+    }
+  }
 
   let result: SubmitResult;
   try {

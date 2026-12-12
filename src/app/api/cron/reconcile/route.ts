@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
+import { deskAddress } from "@/lib/server/desk";
 import { earnConfig, readReserve, snapshotRate } from "@/lib/server/earn";
 import { env } from "@/lib/server/env";
 import { syncEscrow } from "@/lib/server/escrow";
@@ -83,10 +84,11 @@ export const GET = route(async (req: NextRequest) => {
   const cursors = new Map((((await db().from("sync_cursors").select("key, updated_at").like("key", "payments:%")).data ?? []) as { key: string; updated_at: string }[]).map((r) => [r.key, r.updated_at]));
   const batch = wallets.sort((a, b) => (cursors.get(`payments:${a.address}`) ?? "").localeCompare(cursors.get(`payments:${b.address}`) ?? "")).slice(0, 20);
   let indexed = 0;
+  const pool = deskAddress(); // so a swap with the test swap pool is indexed as one swap
   for (const w of batch) {
     try {
       const key = `payments:${w.address}`;
-      const page = await getPaymentHistory(w.address, 50);
+      const page = await getPaymentHistory(w.address, 50, undefined, pool);
       for (const it of page.items) {
         const { error } = await db().from("transfers").insert({
           profile_id: w.profile_id, direction: it.direction, counterparty: it.counterparty, asset: it.asset, amount: it.amount,

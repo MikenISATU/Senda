@@ -148,7 +148,14 @@ export default function WalletPage() {
   );
 }
 
-type Quote = { from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number; market: { rate: string; gapPercent: number; warn: boolean; source: string } | null };
+type Quote = {
+  /** "pool": Senda's test swap pool at the live market price. "exchange": Stellar's built-in exchange. */
+  mode: "pool" | "exchange";
+  from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number;
+  market: { rate: string; gapPercent: number; warn: boolean; source: string } | null;
+  pool?: { name: string; dailyLimitUsd: number; leftUsd: number };
+  poolNote?: string | null;
+};
 
 /** Swap between XLM and USDC inside your own wallet, at the live price. */
 function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string; usdc: string; onDone: () => void }) {
@@ -165,11 +172,13 @@ function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string;
   const q = useSWR(valid ? `/api/swap/quote?from=${from}&amount=${encodeURIComponent(typed)}` : null, (u: string) => api<Quote>(u), { refreshInterval: 15_000, keepPreviousData: false, shouldRetryOnError: false });
   const waiting = valid && (amount !== typed || q.isLoading);
   const needsUsdc = to === "USDC" && !usdcOn;
+  // Senda's test swap pool is doing this swap, at the live market price.
+  const pool = !!q.data && valid && !waiting && q.data.mode === "pool";
 
   return (
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
-      run(() => api<PreparedIntent>("/api/swap/prepare", { body: { from, amount, idempotencyKey: crypto.randomUUID() } }), { onConfirmed: () => { setAmount(""); onDone(); } });
+      run(() => api<PreparedIntent>("/api/swap/prepare", { body: { from, amount, mode: q.data?.mode, idempotencyKey: crypto.randomUUID() } }), { onConfirmed: () => { setAmount(""); onDone(); } });
     }}>
       <div className="rounded-2xl bg-cloud p-4 ring-1 ring-line">
         <div className="flex items-center justify-between gap-3">
@@ -191,16 +200,24 @@ function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string;
       </div>
 
       <div className="rounded-2xl bg-cloud p-4 ring-1 ring-line" aria-live="polite">
-        <p className="text-sm font-semibold text-slate">You get about</p>
+        <p className="text-sm font-semibold text-slate">{pool ? "You get" : "You get about"}</p>
         <div className="mt-1 flex items-center gap-3">
           <p className="tabular min-w-0 flex-1 truncate font-display text-3xl font-semibold">
-            {waiting ? <Skeleton className="inline-block h-8 w-32 align-middle" /> : q.data && valid ? <Amount value={q.data.receive} decimals={4} /> : <span className="text-slate/50">0</span>}
+            {waiting ? <Skeleton className="inline-block h-8 w-32 align-middle" /> : q.data && valid ? <Amount value={q.data.receive} decimals={pool ? 7 : 4} /> : <span className="text-slate/50">0</span>}
           </p>
           <span className="rounded-full bg-white px-4 py-2 text-sm font-bold ring-1 ring-line">{to}</span>
         </div>
       </div>
 
-      {q.data && valid && !waiting && (
+      {pool && q.data?.market && (
+        <dl className="space-y-1 px-1 text-sm text-slate">
+          <div className="flex justify-between gap-3"><dt>Live market price ({q.data.market.source})</dt><dd className="tabular whitespace-nowrap text-ink">1 {q.data.from} = {q.data.rate} {q.data.to}</dd></div>
+          <div className="flex justify-between gap-3"><dt>Senda fee</dt><dd className="text-ink">None</dd></div>
+          {q.data.pool && <div className="flex justify-between gap-3"><dt>Left today at this price</dt><dd className="tabular whitespace-nowrap text-ink">${q.data.pool.leftUsd.toFixed(2)} of ${q.data.pool.dailyLimitUsd.toFixed(2)}</dd></div>}
+        </dl>
+      )}
+      {q.data && valid && !waiting && !pool && q.data.poolNote && <Notice tone="info">{q.data.poolNote}</Notice>}
+      {q.data && valid && !waiting && !pool && (
         <dl className="space-y-1 px-1 text-sm text-slate">
           <div className="flex justify-between gap-3"><dt>{config?.network === "testnet" ? "Test exchange price" : "Exchange price"}</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.rate} {q.data.to}</dd></div>
           {q.data.market && <div className="flex justify-between gap-3"><dt>Live market price ({q.data.market.source})</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.market.rate} {q.data.to}</dd></div>}
@@ -220,7 +237,9 @@ function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string;
         </Notice>
       )}
       <button className="btn-primary w-full" disabled={!valid || waiting || !q.data || needsUsdc}>Review swap</button>
-      <p className="hint">Swaps use Stellar's built-in exchange at the live price. You see the exact amounts before you confirm.</p>
+      <p className="hint">{pool
+        ? "Test mode: you swap with Senda's test swap pool at the live market price. You get exactly the amount shown, or nothing moves."
+        : "Swaps use Stellar's built-in exchange at the live price. You see the exact amounts before you confirm."}</p>
     </form>
   );
 }

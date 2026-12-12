@@ -51,6 +51,8 @@
 | `USDC_TARGET_APR_DISPLAY` | `0.05` (illustrative only) | Server | `.env.local` | Earn calculator uses it, labelled as an illustration |
 | `FAUCET_ENABLED` | `true` on testnet. Forced off on mainnet by code | Server | `.env.local` | Wallet shows the Test funds panel |
 | `FAUCET_*_AMOUNT`, `FAUCET_CLAIM_COOLDOWN_HOURS`, `FAUCET_DAILY_TREASURY_CAP`, `FAUCET_MAX_CLAIMS_PER_IP_PER_DAY` | Your limits. Defaults are in `.env.example` | Server | `.env.local` | Second claim inside the window is refused with the next time |
+| `SWAP_DESK_ENABLED` | `true`. Test-network swaps at the live market price, paid from the faucet wallet. Needs `FAUCET_TREASURY_SECRET`. Never runs on mainnet | Server | `.env.local`, Vercel | Wallet > Swap shows "Live market price" and "You get" with an exact amount |
+| `SWAP_DESK_USER_DAILY_USD`, `SWAP_DESK_DAILY_USD`, `SWAP_DESK_RESERVE_USDC`, `SWAP_DESK_RESERVE_XLM` | Your limits. Defaults are in `.env.example`: 25 per person a day, 150 for everyone a day, and 200 USDC and 300 XLM kept back for the faucet | Server | `.env.local`, Vercel | A swap over the limit shows the reason and uses the test exchange |
 | `CRON_SECRET` | Generate: `node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"` | **Secret** | `.env.local`, Vercel | `curl -H "Authorization: Bearer <secret>" http://localhost:3000/api/cron/reconcile` returns a report |
 | `IP_HASH_SALT` | Generate the same way | **Secret** | `.env.local`, Vercel | n/a |
 | `CSP_REPORT_ONLY` | `false`. Set `true` temporarily if the browser console shows Content-Security-Policy blocks | Server | `.env.local` | n/a |
