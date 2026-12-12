@@ -37,9 +37,14 @@ export const GET = route(async (req: NextRequest, { params }: Ctx) => {
     else reactions = (r.data ?? []) as typeof reactions;
   }
   const conv = must(await db().from("conversations").select("id, kind, job_id, jobs(title, status)").eq("id", id).single());
-  const people = must(await db().from("conversation_members").select(`profile:profiles(${PUBLIC_PROFILE_FIELDS})`).eq("conversation_id", id)) as unknown as { profile: unknown }[];
-  await db().from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", id).eq("profile_id", c.profile.id);
-  return ok({ conversation: conv, members: people.map((p) => p.profile), messages: msgs.map((m) => ({ ...m, attachments: atts.filter((a) => a.message_id === m.id), request: reqs.find((r) => r.message_id === m.id) ?? null, reactions: countReactions(reactions.filter((r) => r.message_id === m.id), c.profile.id) })) });
+  const people = must(await db().from("conversation_members").select(`profile_id, last_read_at, profile:profiles(${PUBLIC_PROFILE_FIELDS})`).eq("conversation_id", id)) as unknown as { profile_id: string; last_read_at: string | null; profile: unknown }[];
+  // Opening the chat marks it read. A refresh made while the chat is not on screen (a hidden tab) sends seen=0 and does not.
+  if (req.nextUrl.searchParams.get("seen") !== "0") {
+    await db().from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", id).eq("profile_id", c.profile.id);
+  }
+  // When each other person last read this chat, so the sender can see a "seen" check on their messages.
+  const reads = people.filter((p) => p.profile_id !== c.profile.id).map((p) => ({ profile_id: p.profile_id, last_read_at: p.last_read_at }));
+  return ok({ conversation: conv, members: people.map((p) => p.profile), reads, messages: msgs.map((m) => ({ ...m, attachments: atts.filter((a) => a.message_id === m.id), request: reqs.find((r) => r.message_id === m.id) ?? null, reactions: countReactions(reactions.filter((r) => r.message_id === m.id), c.profile.id) })) });
 });
 
 export const POST = route(async (req: NextRequest, { params }: Ctx) => {

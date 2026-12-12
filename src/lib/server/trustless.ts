@@ -1,7 +1,8 @@
 import "server-only";
 import { Address, Transaction, TransactionBuilder, scValToNative, type xdr } from "@stellar/stellar-sdk";
-import { assetContractId, network } from "@/lib/stellar/network";
-import { pollSoroban, submitSoroban, type SubmitResult } from "@/lib/stellar/tx";
+import { fromStroops } from "@/lib/stellar/amount";
+import { assetContractId, network, type AssetCode } from "@/lib/stellar/network";
+import { pollSoroban, scAddress, simulateRead, submitSoroban, type SubmitResult } from "@/lib/stellar/tx";
 import { ConfigError, env } from "./env";
 import { HttpError } from "./http";
 import { db, must } from "./supabase";
@@ -332,12 +333,51 @@ export async function loadMilestones(jobId: string): Promise<(MilestoneTerm & { 
   return rows.map((r) => ({ idx: r.idx, description: r.description, amount: String(r.amount) }));
 }
 
+/**
+ * What an address (a wallet or a contract) holds of XLM or USDC right now,
+ * read from the token's own contract on Stellar. Read-only; nothing is signed.
+ */
+export async function tokenBalance(code: AssetCode, address: string): Promise<bigint> {
+  const v = await simulateRead(assetContractId(code), "balance", [scAddress(address)]);
+  if (!v) throw new Error("The token contract returned no balance");
+  const n = scValToNative(v) as unknown;
+  if (typeof n !== "bigint" && typeof n !== "number") throw new Error("Unexpected balance value");
+  return BigInt(n);
+}
+
+/**
+ * The money a milestone escrow is holding, read from Stellar itself rather
+ * than from the escrow service's own figure, so it is right the moment a lock
+ * or a payout confirms, for XLM as well as USDC. Null when it can't be read.
+ */
+export async function heldInEscrow(jobId: string, contractId: string | null): Promise<string | null> {
+  if (!contractId) return null;
+  try {
+    const { data } = await db().from("jobs").select("asset").eq("id", jobId).maybeSingle();
+    const code = (data as { asset?: string } | null)?.asset;
+    if (code !== "XLM" && code !== "USDC") return null;
+    return fromStroops(await tokenBalance(code, contractId));
+  } catch (e) {
+    console.warn("[trustless] could not read the held amount from Stellar", jobId, (e as Error).message);
+    return null;
+  }
+}
+
 /** Pulls escrow state into the cache table and moves the job along. The escrow is the authority, never the database. */
 export async function syncMilestoneJob(jobId: string): Promise<EscrowState | null> {
   const row = await loadTwEscrow(jobId);
   if (!row?.contract_id || !row.deploy_tx) return null;
-  const state = await readEscrow(row, await loadMilestones(jobId));
+  const held = await heldInEscrow(jobId, row.contract_id);
+  let state: EscrowState | null;
+  try {
+    state = await readEscrow(row, await loadMilestones(jobId));
+  } catch (e) {
+    // The escrow service did not answer. Still keep the held amount current, since that comes from Stellar.
+    if (held !== null && row.state) await db().from("tw_escrows").update({ state: { ...row.state, balance: held } }).eq("job_id", jobId);
+    throw e;
+  }
   if (!state) return null;
+  if (held !== null) state.balance = held;
   await db().from("tw_escrows").update({ state, last_synced_at: new Date().toISOString() }).eq("job_id", jobId);
   if (state.mismatch) {
     console.error("[trustless] escrow does not match agreed terms", jobId, state.mismatch);

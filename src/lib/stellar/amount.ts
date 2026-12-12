@@ -7,9 +7,22 @@ const AMOUNT_RE = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,7})?$/;
 
 export class AmountError extends Error {}
 
-/** "12.5" -> 125000000n. Rejects negatives, exponents, >7 decimals, > 1e12. */
-export function toStroops(amount: string): bigint {
-  const s = amount.trim();
+/**
+ * A number the database handed back (its numeric columns arrive as JSON
+ * numbers, not text) written as plain decimal text with up to 7 decimals.
+ * Only for amounts small enough for a JavaScript number to hold exactly.
+ */
+export function amountText(value: string | number): string {
+  if (typeof value !== "number") return String(value).trim();
+  if (!Number.isFinite(value) || value < 0 || value > 900_000_000) throw new AmountError("Enter an amount with up to 7 decimals.");
+  const [w, f = ""] = value.toFixed(7).split(".");
+  const frac = f.replace(/0+$/, "");
+  return frac ? `${w}.${frac}` : w;
+}
+
+/** "12.5" -> 125000000n. Rejects negatives, exponents, >7 decimals, > 1e12. Also takes a number read from the database. */
+export function toStroops(amount: string | number): bigint {
+  const s = amountText(amount);
   if (!AMOUNT_RE.test(s)) throw new AmountError("Enter an amount with up to 7 decimals.");
   const [whole, frac = ""] = s.split(".");
   return BigInt(whole) * STROOPS_PER_UNIT + BigInt(frac.padEnd(7, "0"));

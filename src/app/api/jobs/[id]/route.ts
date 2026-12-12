@@ -4,7 +4,7 @@ import { readOnchainJob, syncEscrow } from "@/lib/server/escrow";
 import { bad, forbidden, ok, route } from "@/lib/server/http";
 import { loadJob, roleIn } from "@/lib/server/jobs";
 import { db, must, PUBLIC_PROFILE_FIELDS } from "@/lib/server/supabase";
-import { loadMilestones, loadTwEscrow, syncMilestoneJob, twConfig } from "@/lib/server/trustless";
+import { heldInEscrow, loadMilestones, loadTwEscrow, syncMilestoneJob, twConfig } from "@/lib/server/trustless";
 
 type Ctx = { params: Promise<{ id: string }> };
 const PRIVATE = new Set(["OFFERED", "ACCEPTED", "AWAITING_FUNDING", "FUNDED", "IN_PROGRESS", "PROOF_SUBMITTED", "REVISION_REQUESTED", "APPROVED", "DISPUTED", "PAID", "REFUNDED", "RESOLVED"]);
@@ -55,7 +55,11 @@ export const GET = route(async (req: NextRequest, { params }: Ctx) => {
     offers,
     escrow,
     milestones,
-    milestoneEscrow: tw ? { contractId: tw.contract_id, deployTx: tw.deploy_tx, fundTx: tw.fund_tx, state: tw.state, canResolve: !!viewer?.wallet && viewer.wallet === twConfig()?.resolver } : null,
+    milestoneEscrow: tw ? {
+      contractId: tw.contract_id, deployTx: tw.deploy_tx, fundTx: tw.fund_tx, state: tw.state, canResolve: !!viewer?.wallet && viewer.wallet === twConfig()?.resolver,
+      // What the escrow holds right now. Normally part of the saved state; read from Stellar directly when there is no saved state yet.
+      held: tw.state?.balance ?? (tw.fund_tx ? await heldInEscrow(id, tw.contract_id) : null),
+    } : null,
     conversationId: conv?.id ?? null,
     now: Math.floor(Date.now() / 1000),
   });

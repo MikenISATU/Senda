@@ -291,3 +291,11 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 @keyframes senda-pop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes senda-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .senda-dialog[open], .senda-dialog[open]::backdrop { animation: none; } }
+
+/* Chat: three dots while the other person is typing. */
+.typing-dots { display: inline-flex; align-items: center; gap: 4px; height: 1em; }
+.typing-dots i { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; opacity: 0.35; animation: senda-typing 1.2s ease-in-out infinite; }
+.typing-dots i:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes senda-typing { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; opacity: 0.7; } }

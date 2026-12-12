@@ -34,6 +34,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 | Hire by milestone | Split a job into parts, each with its own amount. You lock the total once, then approve and pay each part as it is delivered. A disagreement freezes only that part. Held by a [Trustless Work](https://www.trustlesswork.com) escrow. |
 | See your activity | The wallet lists every movement of your money: sends, payments received, tips, post purchases and sales, swaps and job payments, each with who it was with and what it was for. |
 | See what it is worth | Balances, amounts and swaps show their value at the live market price, in dollars or another currency you pick. Prices come from the [Reflector](https://reflector.network) oracle, with GeckoTerminal and CoinGecko as back-ups. |
+| See typing and seen in a chat | Three dots show while the other person is typing. Your own messages show one check when sent and two checks once the other person has opened the chat. A tab left in the background does not count as seen. |
 | React | Tap the heart on a post, or pick one of six reactions. In a chat, react to any message. One reaction per person: tap it again to take it back, tap another to swap. |
 | Get notified | The bell shows how many notifications are new. The number goes up the moment something arrives and clears when you open Notifications. |
 

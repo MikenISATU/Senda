@@ -1,6 +1,7 @@
 import "server-only";
 import { db, PUBLIC_PROFILE_FIELDS } from "./supabase";
 import { supabaseOrigin } from "../supabaseUrl";
+import { amountText } from "../stellar/amount";
 import { countReactions, DEFAULT_REACTION } from "../reactions";
 
 export type PostRow = {
@@ -36,7 +37,7 @@ export async function enrichPosts(rows: PostRow[], viewerId: string | null) {
     db().from("likes").select("post_id, profile_id, reaction").in("post_id", ids).limit(5000),
   ]);
   const reactionRows = (reacted.error ? [] : reacted.data ?? []) as { post_id: string; profile_id: string; reaction: string | null }[];
-  const productList = (products.data ?? []) as { id: string; post_id: string; price: string; asset: string; seller_id: string }[];
+  const productList = (products.data ?? []) as { id: string; post_id: string; price: string | number; asset: string; seller_id: string }[];
   const entitled = new Set<string>();
   const owners = new Map<string, number>();
   // Buyers' names shown on the post: the most recent few per post.
@@ -84,7 +85,8 @@ export async function enrichPosts(rows: PostRow[], viewerId: string | null) {
       reaction: likedSet.has(r.id) ? reactionRows.find((x) => x.post_id === r.id && x.profile_id === viewerId)?.reaction ?? DEFAULT_REACTION : null,
       reactions: countReactions(reactionRows.filter((x) => x.post_id === r.id), viewerId).map(({ reaction, count }) => ({ reaction, count })),
       media: m,
-      product: product ? { id: product.id, price: product.price, asset: product.asset } : null,
+      // The database returns the price as a number; the app works with it as text ("2", "4.5").
+      product: product ? { id: product.id, price: amountText(product.price), asset: product.asset } : null,
       owned,
       owners: product ? owners.get(product.id) ?? 0 : 0,
       ownerList: product ? (ownerIds.get(product.id) ?? []).map((id) => ownerProfiles.get(id)).filter((o) => o?.username).map((o) => ({ username: o!.username, display_name: o!.display_name, avatar_url: o!.avatar_url })) : [],

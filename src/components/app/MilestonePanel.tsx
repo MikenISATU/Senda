@@ -11,6 +11,8 @@ export type MilestoneTerm = { idx: number; description: string; amount: string }
 export type MilestoneState = { index: number; status: string; evidence: string; approved: boolean; released: boolean; disputed: boolean; resolved: boolean; disputeReason: string };
 export type MilestoneEscrow = {
   contractId: string | null; deployTx: string | null; fundTx: string | null; canResolve: boolean;
+  /** What the escrow holds right now, read from Stellar. */
+  held?: string | null;
   state: { balance: string; platformFee: number; mismatch: string | null; milestones: MilestoneState[] } | null;
 };
 
@@ -107,7 +109,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
       {escrow?.contractId && (
         <dl className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
           <Row k="Public record" v={<a className="link inline-flex items-center gap-1" href={`${explorer}/contract/${escrow.contractId}`} target="_blank" rel="noreferrer">{escrow.contractId.slice(0, 6)}...{escrow.contractId.slice(-6)} <ExternalLink size={12} aria-hidden /></a>} />
-          {escrow.state && <Row k="Held in escrow now" v={<Amount value={escrow.state.balance} asset={asset} decimals={2} />} />}
+          {(escrow.held ?? escrow.state?.balance) != null && <Row k="Held in escrow now" v={<Amount value={(escrow.held ?? escrow.state?.balance)!} asset={asset} decimals={2} />} />}
           {escrow.state && <Row k="Fee on each payout" v={`${escrow.state.platformFee}%`} />}
           {escrow.fundTx && <Row k="Lock receipt" v={<a className="link" href={`${explorer}/tx/${escrow.fundTx}`} target="_blank" rel="noreferrer">{escrow.fundTx.slice(0, 10)}...</a>} />}
         </dl>

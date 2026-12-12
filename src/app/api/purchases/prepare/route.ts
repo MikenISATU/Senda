@@ -17,9 +17,13 @@ export const POST = route(async (req: NextRequest) => {
   const c = await requireUser(req);
   const from = requireWallet(c);
   await rateLimit(`buy:${c.profile.id}`, 10, 60);
-  const b = await body(req, z.object({ postId: z.string().uuid(), price: z.string().max(40).optional() }));
+  const b = await body(req, z.object({
+    postId: z.string().uuid(),
+    // The price the buyer was shown. The feed may hand it over as text or as a number; both are accepted.
+    price: z.union([z.string().max(40), z.number().nonnegative().finite()]).optional(),
+  }));
   const product = must(await db().from("products").select("id, seller_id, price, asset, active, posts!inner(status)").eq("post_id", b.postId).maybeSingle()) as
-    | { id: string; seller_id: string; price: string; asset: "XLM" | "USDC"; active: boolean; posts: { status: string } }
+    | { id: string; seller_id: string; price: string | number; asset: "XLM" | "USDC"; active: boolean; posts: { status: string } }
     | null;
   if (!product || !product.active || product.posts.status !== "active") throw notFound("This post is not for sale.");
   if (product.seller_id === c.profile.id) throw bad("This is your own post.");

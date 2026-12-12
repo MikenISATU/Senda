@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeText, formatAmount, fromStroops, splitFee, tidyAmounts, toSdkAmount, toStroops } from "@/lib/stellar/amount";
+import { amountText, feeText, formatAmount, fromStroops, splitFee, tidyAmounts, toSdkAmount, toStroops } from "@/lib/stellar/amount";
 
 describe("amount", () => {
   it("parses exact decimals to stroops", () => {
@@ -53,5 +53,25 @@ describe("amount", () => {
     expect(feeText("12345")).toBe("0.00124");
     expect(feeText(421_300)).toBe("0.04213");
     expect(feeText(10_000_000)).toBe("1");
+  });
+});
+
+describe("amounts the database returns as numbers", () => {
+  // Postgres numeric columns arrive as JSON numbers. Buying a post and locking a job payment both failed on that.
+  it("are read exactly", () => {
+    expect(toStroops(2)).toBe(20_000_000n);
+    expect(toStroops(1.5)).toBe(15_000_000n);
+    expect(toStroops(0.1)).toBe(1_000_000n);
+    expect(toStroops(49.5)).toBe(495_000_000n);
+    expect(toStroops(0.0000001)).toBe(1n);
+    expect(toStroops(4000)).toBe(40_000_000_000n);
+    expect(toStroops(123456.7654321)).toBe(1_234_567_654_321n);
+    expect(amountText(2)).toBe("2");
+    expect(amountText(0.1 + 0.2)).toBe("0.3");
+    expect(amountText("  4.50 ")).toBe("4.50");
+  });
+  it("still refuses anything that is not a usable amount", () => {
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1e12]) expect(() => toStroops(bad)).toThrow();
+    for (const bad of ["", "abc", "1e5", "-2", "1.23456789"]) expect(() => toStroops(bad)).toThrow();
   });
 });

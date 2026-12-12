@@ -2,15 +2,16 @@
 
 import { ActionError } from "@/components/ui/Dialogs";
 import { ListSkeleton } from "@/components/ui/Loading";
-import { CheckCircle2, FileCheck2, HandCoins, Paperclip, Send, X } from "lucide-react";
+import { Check, CheckCheck, CheckCircle2, FileCheck2, HandCoins, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice, timeAgo } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
-import { supabaseBrowser } from "@/lib/client/supabase";
+import { supabaseLive } from "@/lib/client/supabase";
 import type { PreparedIntent, PublicProfile } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 import { uploadFile } from "@/lib/client/upload";
+import { newestFromOthers, seenByOthers, typingLabel, typingNow, TYPING_SEND_EVERY_MS, TYPING_SHOWN_FOR_MS, type ChatRead } from "@/lib/chat";
 import { tidyAmounts } from "@/lib/stellar/amount";
 import type { ReactionCount, ReactionKey } from "@/lib/reactions";
 import { applyReaction, ReactionChips, ReactionPicker } from "./Reactions";
@@ -18,7 +19,8 @@ import { applyReaction, ReactionChips, ReactionPicker } from "./Reactions";
 type Att = { id: string; file_name: string; mime: string; size_bytes: number; sha256: string | null; is_evidence: boolean };
 type PayReq = { id: string; requester_id: string; payer_id: string; asset: "XLM" | "USDC"; amount: string; note: string; status: "open" | "paid" | "declined" | "cancelled"; tx_hash: string | null };
 type M = { id: string; sender_id: string | null; kind: "text" | "proof" | "system" | "request"; body: string; created_at: string; attachments: Att[]; request?: PayReq | null; reactions?: ReactionCount[] };
-type R = { conversation: { id: string; kind: string; job_id: string | null; jobs: { title: string; status: string } | null }; members: PublicProfile[]; messages: M[] };
+type R = { conversation: { id: string; kind: string; job_id: string | null; jobs: { title: string; status: string } | null }; members: PublicProfile[]; reads?: ChatRead[]; messages: M[] };
+type LiveChannel = { send: (m: { type: "broadcast"; event: string; payload: Record<string, unknown> }) => Promise<unknown> };
 
 /** Per-conversation chat. Realtime via Supabase (RLS-scoped JWT) when configured, else 4s polling. */
 export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsReady?: (atts: Att[]) => void }) {
@@ -36,31 +38,95 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
   const [reqAsset, setReqAsset] = useState<"USDC" | "XLM">("USDC");
   const [reqNote, setReqNote] = useState("");
 
+  // Live extras: who is typing, and telling the other person their message was seen.
+  // Both ride on the chat's live channel as small signals. Nothing is stored, and no message text is in them.
+  const live = useRef<LiveChannel | null>(null);
+  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [, tick] = useState(0);
+  const lastTypingSent = useRef(0);
+  const toldSeen = useRef<string | null>(null);
+  const pendingSeen = useRef(false);
+  const signal = useCallback((event: "typing" | "read", payload: Record<string, unknown>) => {
+    live.current?.send({ type: "broadcast", event, payload }).catch(() => null);
+  }, []);
+
   const loaded = useRef(false);
   const load = useCallback(async () => {
-    try { setData(await api<R>(`/api/conversations/${id}/messages`)); loaded.current = true; }
+    // A refresh while this tab is hidden must not mark the chat as read: the person has not seen it.
+    const onScreen = typeof document === "undefined" || document.visibilityState === "visible";
+    try {
+      const r = await api<R>(`/api/conversations/${id}/messages${onScreen ? "" : "?seen=0"}`);
+      setData(r); loaded.current = true;
+      // Tell the sender once per new message that it has been seen, so their check updates at once.
+      const newest = onScreen ? newestFromOthers(r.messages, profile?.id) : null;
+      if (newest && newest !== toldSeen.current) {
+        toldSeen.current = newest;
+        if (live.current) signal("read", { by: profile?.id }); else pendingSeen.current = true;
+      }
+    }
     // Only the first load reports a problem. Later refreshes fail quietly (the offline bar covers that) so a pop-up never repeats.
     catch (e) { if (!loaded.current) setErr((e as Error).message); }
-  }, [api, id]);
+  }, [api, id, profile?.id, signal]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [data?.messages.length]);
+  // Coming back to the tab is when new messages are actually seen.
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [load]);
 
   useEffect(() => {
-    const sb = supabaseBrowser();
-    if (sb && supabaseToken) {
-      sb.realtime.setAuth(supabaseToken);
-      const ch = sb.channel(`conv:${id}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}` }, () => load()).subscribe();
-      return () => { sb.removeChannel(ch); };
+    const sb = supabaseLive(supabaseToken);
+    if (sb) {
+      const ch = sb.channel(`conv:${id}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${id}` }, () => load())
+        // The other person read the chat: fetch the real read times from the server (the signal itself is not trusted).
+        .on("broadcast", { event: "read" }, () => load())
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          const by = typeof payload?.by === "string" ? payload.by : null;
+          if (!by) return;
+          setTyping((t) => { const next = { ...t }; if (payload.on === false) delete next[by]; else next[by] = Date.now(); return next; });
+          setTimeout(() => tick((n) => n + 1), TYPING_SHOWN_FOR_MS + 100); // lets the indicator disappear when the signals stop
+        })
+        .subscribe((state) => {
+          live.current = state === "SUBSCRIBED" ? (ch as unknown as LiveChannel) : null;
+          if (live.current && pendingSeen.current) { pendingSeen.current = false; signal("read", { by: profile?.id }); }
+        });
+      return () => { live.current = null; sb.removeChannel(ch); };
     }
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
-  }, [id, load, supabaseToken]);
+  }, [id, load, supabaseToken, profile?.id, signal]);
+
+  // A message arriving from someone ends their "typing" at once.
+  const newest = data?.messages[data.messages.length - 1];
+  const newestId = newest?.id, newestBy = newest?.sender_id ?? null;
+  useEffect(() => {
+    if (!newestBy) return;
+    setTyping((t) => { if (!(newestBy in t)) return t; const next = { ...t }; delete next[newestBy]; return next; });
+  }, [newestId, newestBy]);
+  // Keep the newest line in view when the typing dots appear, unless the person has scrolled up to read.
+  const someoneTyping = Object.keys(typing).length > 0;
+  useEffect(() => {
+    if (!someoneTyping) return;
+    const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
+    if (nearBottom) bottom.current?.scrollIntoView({ block: "end" });
+  }, [someoneTyping]);
+
+  /** Called as the person types: a signal now and then while there is text, and one "stopped" when it is cleared. */
+  function typed(value: string) {
+    setText(value);
+    if (!profile?.id || !live.current) return;
+    if (!value.trim()) { if (lastTypingSent.current) { lastTypingSent.current = 0; signal("typing", { by: profile.id, on: false }); } return; }
+    if (Date.now() - lastTypingSent.current > TYPING_SEND_EVERY_MS) { lastTypingSent.current = Date.now(); signal("typing", { by: profile.id, on: true }); }
+  }
 
   // Reactions from the other person show up live. Kept on its own channel so chat itself never depends on it.
   useEffect(() => {
-    const sb = supabaseBrowser();
-    if (!sb || !supabaseToken) return;
+    const sb = supabaseLive(supabaseToken);
+    if (!sb) return;
     const ch = sb.channel(`conv-react:${id}`).on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${id}` }, () => load()).subscribe();
     return () => { sb.removeChannel(ch); };
   }, [id, load, supabaseToken]);
@@ -92,6 +158,7 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
     setBusy(true);
     try {
       await api(`/api/conversations/${id}/messages`, { body: { body: text, attachmentIds: pending.map((p) => p.id) } });
+      if (profile?.id && lastTypingSent.current) { lastTypingSent.current = 0; signal("typing", { by: profile.id, on: false }); }
       setText(""); setPending([]); load();
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
@@ -131,6 +198,8 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
   const name = (sid: string | null) => data.members.find((m) => m.id === sid)?.username;
   const me = profile?.username;
   const other = data.members.find((m) => m.id !== profile?.id)?.username;
+  // Typing is shown only for other people who are really in this chat.
+  const typers = typingNow(typing, Date.now()).filter((pid) => pid !== profile?.id && data.members.some((m) => m.id === pid));
   const sendFee = config?.sendFeeBps ? `${(config.sendFeeBps / 100).toFixed(2).replace(/\.?0+$/, "")}%` : null;
 
   return (
@@ -201,7 +270,13 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
                     {a.file_name} <span className="opacity-75">({Math.ceil(a.size_bytes / 1024)} KB{a.sha256 ? `, sha256 ${a.sha256.slice(0, 8)}` : ""})</span>
                   </button>
                 ))}
-                <p className={`mt-0.5 text-[11px] ${mine && m.kind !== "proof" ? "text-night/70" : "text-slate"}`}>{mine ? "You" : `@${name(m.sender_id)}`}, {timeAgo(m.created_at)} ago</p>
+                <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${mine && m.kind !== "proof" ? "text-night/70" : "text-slate"}`}>
+                  <span>{mine ? "You" : `@${name(m.sender_id)}`}, {timeAgo(m.created_at)} ago</span>
+                  {/* One check: sent. Two checks: the other person has opened the chat since. */}
+                  {mine && (seenByOthers(m.created_at, data.reads)
+                    ? <span className="inline-flex items-center" title="Seen"><CheckCheck size={14} aria-hidden className={m.kind === "proof" ? "text-mint-deep" : "text-night"} /><span className="sr-only">Seen</span></span>
+                    : <span className="inline-flex items-center" title="Sent"><Check size={14} aria-hidden className="opacity-70" /><span className="sr-only">Sent, not seen yet</span></span>)}
+                </p>
               </div>
               <ReactionPicker current={myReaction} onPick={(k) => react(m, k)} label="React to this message" size="sm" />
               </div>
@@ -210,8 +285,17 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
             </li>
           );
         })}
+        {typers.length > 0 && (
+          <li className="flex justify-start" aria-hidden>
+            <p className="inline-flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-sm text-slate ring-1 ring-line">
+              <span className="typing-dots"><i /><i /><i /></span>
+              {typingLabel(typers.map((pid) => name(pid)))}
+            </p>
+          </li>
+        )}
         <div ref={bottom} />
       </ol>
+      <p className="sr-only" role="status">{typers.length > 0 ? typingLabel(typers.map((pid) => name(pid))) : ""}</p>
       <ActionError error={err} onClose={() => setErr(null)} />
       <form onSubmit={send} className="sticky bottom-16 border-t border-line bg-cloud px-4 py-3 md:bottom-0 md:px-6">
         {pending.length > 0 && (
@@ -255,7 +339,7 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
           )}
           <label className="btn-outline cursor-pointer px-3" aria-label="Attach files"><Paperclip size={18} /><input type="file" multiple className="sr-only" onChange={(e) => { attach(e.target.files); e.target.value = ""; }} /></label>
           <label htmlFor="msg" className="sr-only">Message</label>
-          <input id="msg" className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" maxLength={4000} autoComplete="off" />
+          <input id="msg" className="field" value={text} onChange={(e) => typed(e.target.value)} placeholder="Write a message" maxLength={4000} autoComplete="off" />
           <button className="btn-primary px-4" disabled={busy} aria-label="Send"><Send size={18} /></button>
         </div>
       </form>

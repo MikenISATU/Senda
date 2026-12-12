@@ -24,7 +24,7 @@ import { deskPrices, deskRate, deskReceive, readDeskTx, withinMarket } from "@/l
 import { getPrices } from "@/lib/server/oracle";
 import { marketCheck, quoteSwap } from "@/lib/server/swap";
 import {
-  assertSafeEscrowTx, buildDeliver, buildDeploy, buildDispute, buildFund, buildRelease, jobStatusFor, parseEscrowTx, readEscrow, submitTrustless, twConfig, type EscrowStep,
+  assertSafeEscrowTx, buildDeliver, buildDeploy, buildDispute, buildFund, buildRelease, jobStatusFor, parseEscrowTx, readEscrow, submitTrustless, tokenBalance, twConfig, type EscrowStep,
 } from "@/lib/server/trustless";
 import { valueIn } from "@/lib/prices";
 import { getBalances } from "@/lib/stellar/account";
@@ -134,6 +134,23 @@ describe("live testnet: test swap pool (swaps at the live market price)", () => 
 
     const market = await marketCheck(await quoteSwap("XLM", "10"));
     console.log(`Test swap pool: 10 XLM -> ${Number(receive) / 1e7} USDC and 1 USDC -> ${Number(backReceive) / 1e7} XLM, both exact at the ${prices!.source} price (1 XLM = ${deskRate("XLM", prices!)} USDC). The test exchange is ${market?.gapPercent}% away from that price. Tx ${done.hash}`);
+  });
+});
+
+describe("live testnet: money held, read from the token contract", () => {
+  it("matches the wallet's balance on Stellar for XLM and for USDC", async () => {
+    // The same read tells a milestone job how much its escrow is holding.
+    const kp = await fresh();
+    expect((await submitClassic(sign(await buildChangeTrustTx(kp.publicKey(), asset("USDC")), kp))).status).toBe("confirmed");
+    const fill = await quoteSwap("XLM", "5");
+    expect((await submitClassic(sign(await buildSwapTx(kp.publicKey(), { send: asset("XLM"), sendStroops: fill.send, receive: asset("USDC"), minReceiveStroops: fill.minReceive, path: fill.path }), kp))).status).toBe("confirmed");
+    const b = await getBalances(kp.publicKey());
+    expect(await tokenBalance("XLM", kp.publicKey())).toBe(toStroops(b.xlm));
+    expect(await tokenBalance("USDC", kp.publicKey())).toBe(toStroops(b.usdc!));
+    expect(toStroops(b.usdc!)).toBeGreaterThan(0n);
+    // A contract's holdings read the same way (an escrow is a contract).
+    const escrow = process.env.SOROBAN_JOB_ESCROW_CONTRACT_ID;
+    if (escrow) for (const code of ["XLM", "USDC"] as const) expect(await tokenBalance(code, escrow)).toBeGreaterThanOrEqual(0n);
   });
 });
 

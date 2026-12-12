@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { useSession } from "./session";
-import { supabaseBrowser } from "./supabase";
+import { supabaseLive } from "./supabase";
 
 export const UNREAD_KEY = "/api/notifications/unread";
 const LIST_KEY = "/api/notifications";
@@ -29,9 +29,8 @@ export function useUnread(): number {
   const { data } = useSWR(ready ? UNREAD_KEY : null, (u: string) => api<{ unread: number }>(u), { refreshInterval: live ? 60_000 : 20_000, revalidateOnFocus: true, shouldRetryOnError: false });
 
   useEffect(() => {
-    const sb = supabaseBrowser();
-    if (!sb || !supabaseToken || !profile?.id) return;
-    sb.realtime.setAuth(supabaseToken);
+    const sb = supabaseLive(supabaseToken);
+    if (!sb || !profile?.id) return;
     const ch = sb
       .channel(`notif:${profile.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `profile_id=eq.${profile.id}` }, () => {
