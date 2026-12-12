@@ -10,6 +10,8 @@ import * as instaward from "./senda-stellar-instaward";
  *   3. add it to the list below
  * The newest article becomes the "Latest from Senda" feature on the homepage,
  * gets its own page at /blog/<slug>, and is added to the site map.
+ *
+ * All of that is switched on and off in one place: SHOW_ARTICLES below.
  */
 export type Article = {
   /** The last part of the address: /blog/<slug>. Lower-case letters, numbers and dashes. */
@@ -33,8 +35,20 @@ export type Article = {
 
 const ALL: Article[] = [instaward.article];
 
-/** Every article, newest first. */
-export const articles: Article[] = [...ALL].sort((a, b) => b.date.localeCompare(a.date));
+/**
+ * One switch for everything visitors can see of the articles: the "Latest from
+ * Senda" section on the homepage, the article pages at /blog/<slug>, and their
+ * lines in the site map.
+ *
+ *   false = hidden. The article files and covers stay in the project, untouched.
+ *   true  = shown again, exactly as before.
+ */
+export const SHOW_ARTICLES: boolean = false;
+
+/** Every article in the project, newest first, whether it is shown or not. */
+export const allArticles: Article[] = [...ALL].sort((a, b) => b.date.localeCompare(a.date));
+/** The articles visitors can see, newest first. Empty while SHOW_ARTICLES is false. */
+export const articles: Article[] = SHOW_ARTICLES ? allArticles : [];
 export const latestArticle: Article | undefined = articles[0];
 export const findArticle = (slug: string) => articles.find((a) => a.slug === slug);
 export const articlePath = (a: Pick<Article, "slug">) => `/blog/${a.slug}`;

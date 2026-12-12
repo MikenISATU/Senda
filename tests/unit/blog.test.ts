@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { articlePath, articles, findArticle, formatDate, latestArticle, readingMinutes } from "@/content/blog";
+import { allArticles, articlePath, articles, findArticle, formatDate, latestArticle, readingMinutes, SHOW_ARTICLES } from "@/content/blog";
 
 describe("articles", () => {
   it("every article has what its page, the homepage feature and link previews need", () => {
-    expect(articles.length).toBeGreaterThan(0);
-    expect(new Set(articles.map((a) => a.slug)).size).toBe(articles.length);
-    for (const a of articles) {
+    expect(allArticles.length).toBeGreaterThan(0);
+    expect(new Set(allArticles.map((a) => a.slug)).size).toBe(allArticles.length);
+    for (const a of allArticles) {
       expect(a.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
       expect(a.title.length).toBeGreaterThan(10);
       expect(a.seoTitle.length).toBeLessThanOrEqual(60);
@@ -22,19 +22,27 @@ describe("articles", () => {
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([a.cover.width, a.cover.height]);
       expect([a.cover.width, a.cover.height]).toEqual([1200, 630]);
       expect(articlePath(a)).toBe(`/blog/${a.slug}`);
-      expect(findArticle(a.slug)).toBe(a);
+      expect(findArticle(a.slug)).toBe(SHOW_ARTICLES ? a : undefined);
       expect(readingMinutes(a)).toBeGreaterThanOrEqual(1);
     }
   });
 
-  it("the newest article is the homepage feature", () => {
-    const newest = [...articles].sort((a, b) => b.date.localeCompare(a.date))[0];
-    expect(latestArticle).toBe(newest);
+  it("the newest article is the homepage feature when articles are shown, and nothing is public when they are hidden", () => {
+    const newest = [...allArticles].sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (SHOW_ARTICLES) {
+      expect(articles).toEqual(allArticles);
+      expect(latestArticle).toBe(newest);
+    } else {
+      // Hidden: no homepage feature, no article pages, nothing in the site map. The files are still in the project.
+      expect(articles).toEqual([]);
+      expect(latestArticle).toBeUndefined();
+      expect(findArticle(newest.slug)).toBeUndefined();
+    }
     expect(findArticle("not-an-article")).toBeUndefined();
   });
 
   it("the first article says what was agreed, and nothing that was not", () => {
-    const a = findArticle("senda-stellar-instaward")!;
+    const a = allArticles.find((x) => x.slug === "senda-stellar-instaward")!;
     expect(a.title).toBe("From a Startup Idea to First Place: Senda's Journey to Stellar");
     expect(a.category).toBe("Company milestones");
     expect(a.text).toContain("accepted into the Stellar Instawards program");

@@ -349,7 +349,9 @@ src/lib/server   sign-in checks, payments, fees, job escrow, faucet (server only
 src/lib/stellar  amounts, network settings, transaction building
 src/content/blog articles as plain files (no CMS): one file per article plus index.ts, the list.
                  The newest one is the "Latest from Senda" feature on the homepage and gets
-                 its own page at /blog/<slug>. Steps to add one are at the top of index.ts
+                 its own page at /blog/<slug>. Steps to add one are at the top of index.ts.
+                 Hidden for now: SHOW_ARTICLES in index.ts turns the section, the pages and
+                 the site map lines on or off in one place
 public/blog      each article's cover (cover.png 1200 x 630 for link previews, cover.webp for the page)
 public/video     the Senda film for the homepage. It is only downloaded when a visitor presses play
 public/partners  optional: drop an official partner logo here as <name>.svg (privy, reflector,
@@ -371,7 +373,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Done | Pay from a chat, a plainer confirm screen, shorter amounts |
 | Done | Full wallet activity, milestone jobs in XLM or USDC, sturdier sign-up and job offers |
 | Done | Reactions on posts and chats, a live notification count, live prices with back-up sources, new landing page and sign-up steps |
-| Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages |
+| Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages (the articles are switched off for now) |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |

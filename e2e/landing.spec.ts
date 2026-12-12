@@ -87,8 +87,22 @@ test("the film downloads nothing until play is pressed, then plays in place with
   expect(page.url()).not.toContain("/blog"); // still on the homepage: no pop-up, no new page
 });
 
+/** Articles are switched on and off in src/content/blog/index.ts (SHOW_ARTICLES). The tests below follow whichever it is. */
+const articlesShown = async (page: import("@playwright/test").Page) => { await page.goto("/"); return (await page.locator("#latest").count()) > 0; };
+
+test("Latest from Senda: when hidden, nothing of it is public", async ({ page, request }) => {
+  test.skip(await articlesShown(page), "articles are shown");
+  await expect(page.getByText("Latest from Senda")).toHaveCount(0);
+  await expect(page.locator('a[href*="/blog"]')).toHaveCount(0);
+  expect((await request.get("/blog/senda-stellar-instaward")).status()).toBe(404);
+  expect(await (await request.get("/sitemap.xml")).text()).not.toContain("/blog/");
+  // The page still reads straight through: the Team section is followed by Partners.
+  await expect(page.locator("#partners")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("Latest from Senda shows one article and opens its own page", async ({ page }) => {
-  await page.goto("/");
+  test.skip(!(await articlesShown(page)), "articles are hidden for now");
   const latest = page.locator("#latest");
   await expect(latest.getByRole("heading", { level: 3 })).toContainText("Senda's Journey to Stellar");
   await expect(latest.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
@@ -104,6 +118,7 @@ test("Latest from Senda shows one article and opens its own page", async ({ page
 });
 
 test("article page: search and share details, share links, and the way back", async ({ page, request }) => {
+  test.skip(!(await articlesShown(page)), "articles are hidden for now");
   await page.goto("/blog/senda-stellar-instaward");
   await expect(page).toHaveTitle(/Senda's Journey to Stellar Instawards/);
   const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`).first().getAttribute("content");
