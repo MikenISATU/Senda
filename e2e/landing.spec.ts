@@ -51,6 +51,35 @@ test("team, roadmap and partners are present; no tech jargon in the hero", async
   expect(hero).not.toMatch(/stellar|blockchain|usdc|xlm|smart contract|on-chain/i);
 });
 
+test("the hero sentence is one line on desktop and wraps on smaller screens", async ({ page }) => {
+  await page.goto("/");
+  const line = page.getByText("Pay friends by username, tip creators and hire people safely. One simple app.");
+  await expect(line).toBeVisible();
+  const { lines, inside } = await line.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)), inside: r.left >= 0 && r.right <= window.innerWidth };
+  });
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  if (desktop) expect(lines).toBe(1); else expect(lines).toBeGreaterThan(1);
+  expect(inside).toBe(true);
+});
+
+test("the footer has Senda's email, and it opens a new Gmail message to that address", async ({ page }) => {
+  await page.goto("/");
+  const mail = page.locator("footer").getByRole("link", { name: /Email sendastellar@gmail\.com/ });
+  await expect(mail).toBeVisible();
+  await expect(mail).toHaveText("sendastellar@gmail.com");
+  const href = new URL((await mail.getAttribute("href"))!);
+  expect(href.origin + href.pathname).toBe("https://mail.google.com/mail/");
+  expect(href.searchParams.get("view")).toBe("cm");
+  expect(href.searchParams.get("to")).toBe("sendastellar@gmail.com");
+  await expect(mail).toHaveAttribute("target", "_blank");
+  await expect(mail).toHaveAttribute("rel", /noopener/);
+  const box = (await mail.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("About picture is decorative, sized and never causes sideways scroll", async ({ page }) => {
   await page.goto("/");
   const scene = page.locator("#about .about-scene");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Mail } from "lucide-react";
 import Link from "next/link";
 import { siFacebook, siX } from "simple-icons";
 import { Backdrop } from "@/components/Backdrop";
@@ -8,7 +9,7 @@ import { LatestFeature } from "@/components/landing/LatestFeature";
 import { Partners } from "@/components/landing/Partners";
 import { VideoShowcase } from "@/components/landing/VideoShowcase";
 import { latestArticle } from "@/content/blog";
-import { FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
+import { CONTACT_EMAIL, EMAIL_COMPOSE_URL, FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -123,7 +124,8 @@ export default function Landing() {
               <span className="block">Send money.</span>
               <span className="block bg-gradient-to-r from-cobalt to-[#0E9C7F] bg-clip-text pb-[0.08em] text-transparent">Share moments.</span>
             </h1>
-            <p className="mx-auto mt-5 max-w-[34rem] text-[clamp(1.1rem,2vw,1.3rem)] text-slate">Pay friends by username, tip creators and hire people safely. One simple app.</p>
+            {/* One line on desktop screens; wraps as before on tablets and phones. */}
+            <p className="mx-auto mt-5 max-w-[34rem] text-[clamp(1.1rem,2vw,1.3rem)] text-slate lg:max-w-none lg:whitespace-nowrap">Pay friends by username, tip creators and hire people safely. One simple app.</p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link href="/login" className="btn-ink h-[3.4rem] px-8 text-[17px]">Open Senda</Link>
               <a href="#how" className="btn-outline h-[3.4rem] px-7 text-[17px]">How it works</a>
@@ -301,7 +303,14 @@ export default function Landing() {
         <footer className="border-t border-line bg-cloud/70">
           <div className={`${WRAP} flex flex-col gap-4 py-7 text-sm text-slate md:flex-row md:items-center md:justify-between`}>
             <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
-            <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
+            <ul aria-label="Contact Senda" className="flex flex-wrap items-center gap-2">
+              <li>
+                {/* Opens a new message to Senda in Gmail, with the address filled in. */}
+                <a href={EMAIL_COMPOSE_URL} target="_blank" rel="noopener noreferrer" title={`Email ${CONTACT_EMAIL}`} aria-label={`Email ${CONTACT_EMAIL} (opens Gmail in a new tab)`} className="tap inline-flex items-center gap-2 rounded-full bg-white px-4 font-semibold text-ink ring-1 ring-line transition-colors hover:text-cobalt-deep hover:ring-cobalt/40">
+                  <Mail size={17} aria-hidden="true" />
+                  {CONTACT_EMAIL}
+                </a>
+              </li>
               {SOCIALS.map((s) => (
                 <li key={s.href}>
                   <a href={s.href} target="_blank" rel="noopener noreferrer" title={s.label} aria-label={`${s.label} (opens in a new tab)`} className="tap inline-flex items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-cobalt-deep">
