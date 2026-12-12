@@ -3,12 +3,16 @@ import Link from "next/link";
 import { siFacebook, siX } from "simple-icons";
 import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
+import { AboutScene } from "@/components/landing/AboutScene";
+import { LatestFeature } from "@/components/landing/LatestFeature";
 import { Partners } from "@/components/landing/Partners";
+import { VideoShowcase } from "@/components/landing/VideoShowcase";
+import { latestArticle } from "@/content/blog";
 import { FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const WRAP = "mx-auto w-full max-w-[1240px] px-5 md:px-10";
+const WRAP = "mx-auto w-full max-w-[1440px] px-5 md:px-10 xl:px-14";
 
 /** The strip that loops across the very top of the page. */
 const TICKER = ["Free preview with test money", "Nothing real moves yet", "Built on Stellar", "Live on the test network", "Try it and tell us what you think"];
@@ -154,16 +158,38 @@ export default function Landing() {
           </section>
 
           <section id="about" aria-labelledby="about-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>
-            <p className={EYEBROW}>About</p>
-            <h2 id="about-h" className="mt-2.5 max-w-2xl text-4xl font-bold md:text-5xl">Money, made social.</h2>
-            <p className="mt-3 text-lg text-slate">Your feed and your wallet in one place.</p>
-            <ul className="mt-11 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12">
+              <div>
+                <p className={EYEBROW}>About</p>
+                <h2 id="about-h" className="mt-2.5 max-w-2xl text-4xl font-bold md:text-5xl xl:text-6xl">Money, made social.</h2>
+                <p className="mt-3 text-lg text-slate">Your feed and your wallet in one place.</p>
+              </div>
+              <AboutScene />
+            </div>
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
               {FEATURES.map((f) => (
                 <li key={f.title} className={`glass flex flex-col rounded-[1.75rem] p-6 md:p-7 ${f.span}`}>
                   <span className={`self-start rounded-full px-3.5 py-1.5 text-[13.5px] font-bold ${f.tone}`}>{f.tag}</span>
                   <h3 className="mt-auto pt-12 text-2xl font-bold md:text-[1.7rem]">{f.title}</h3>
                   <p className="mt-2 text-slate">{f.body}</p>
                 </li>
+              ))}
+            </ul>
+          </section>
+
+          <section id="watch" aria-labelledby="watch-h" className={`${WRAP} rise scroll-mt-24 pb-16 md:pb-24`}>
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+              <div>
+                <p className={EYEBROW}>Watch</p>
+                <h2 id="watch-h" className="mt-2.5 text-4xl font-bold md:text-5xl">See Senda in one minute.</h2>
+                <p className="mt-3 max-w-[34rem] text-lg text-slate">Paying a friend, tipping a post and hiring someone safely, from start to finish.</p>
+              </div>
+              <Link href="/login" className="btn-outline h-12 px-6">Open Senda</Link>
+            </div>
+            <div className="mt-8"><VideoShowcase src="/video/senda-film-720.mp4" duration="1:00" title="the Senda film, one minute" /></div>
+            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-slate">
+              {["1 minute", "Plays only when you press play", "Full screen available"].map((t) => (
+                <li key={t} className="flex items-center gap-2"><span aria-hidden className="size-[7px] rounded-full bg-mint" />{t}</li>
               ))}
             </ul>
           </section>
@@ -218,6 +244,14 @@ export default function Landing() {
               ))}
             </ul>
           </section>
+
+          {latestArticle && (
+            <section id="latest" aria-labelledby="latest-h" className={`${WRAP} rise scroll-mt-24 pb-16 md:pb-24`}>
+              <p className={EYEBROW}>Latest from Senda</p>
+              <h2 id="latest-h" className="mt-2.5 text-4xl font-bold md:text-5xl">News from the people building it.</h2>
+              <LatestFeature article={latestArticle} />
+            </section>
+          )}
 
           <section id="partners" aria-labelledby="partners-h" className="scroll-mt-20 border-y border-line bg-white/80">
             <div className={`${WRAP} pt-16 md:pt-20`}>

@@ -177,6 +177,43 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .bob { animation: senda-bob 5s ease-in-out infinite alternate; }
 @keyframes senda-bob { from { translate: 0 -7px; } to { translate: 0 7px; } }
 
+/* ───────────── Homepage additions: About picture, film, article ───────────── */
+.about-scene { height: clamp(300px, 34vw, 460px); }
+
+/* Film thumbnail, drawn here so no image is downloaded before play. */
+/* Never taller than most of the screen, however wide the page gets. */
+.video-frame { max-width: min(100%, 138vh); margin-inline: auto; }
+.video-frame { box-shadow: 0 0 0 1.5px rgba(16, 27, 45, 0.08), 0 50px 90px -50px rgba(16, 27, 45, 0.7); }
+.video-poster { background: radial-gradient(60% 80% at 85% 0%, rgba(65, 105, 245, 0.55), transparent 70%), radial-gradient(60% 80% at 0% 100%, rgba(36, 203, 168, 0.38), transparent 70%), var(--color-night); }
+.video-dots {
+  position: absolute; left: -20%; right: -20%; bottom: -8%; height: 60%;
+  transform: perspective(700px) rotateX(64deg); transform-origin: 50% 100%;
+  background-image: radial-gradient(circle, rgba(124, 151, 255, 0.5) 2.4px, transparent 3px); background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 90%); mask-image: linear-gradient(to top, #000, transparent 90%);
+}
+.video-play { background-image: linear-gradient(135deg, #6C8CFF, #24CBA8); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.12), 0 30px 60px -20px rgba(0, 0, 0, 0.7); transition: scale 0.25s ease, box-shadow 0.25s ease; }
+.video-poster:hover .video-play, .video-poster:focus-visible .video-play { scale: 1.07; box-shadow: 0 0 0 16px rgba(255, 255, 255, 0.14), 0 30px 60px -20px rgba(0, 0, 0, 0.7); }
+
+/* Article cover: grows a touch on hover. */
+.cover-link img { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.cover-link:hover img { transform: scale(1.035); }
+
+/* Article text: one calm column. */
+.article-prose { display: grid; gap: 1.25em; font-size: clamp(1.05rem, 1.5vw, 1.2rem); line-height: 1.72; color: var(--color-ink-2); }
+.article-prose .article-big { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; letter-spacing: -0.02em; color: var(--color-ink); padding-block: 0.3em; }
+.article-prose .article-sign { margin-top: 0.6em; }
+.article-prose .article-sign b { display: block; font-family: var(--font-display); font-size: 1.15em; color: var(--color-ink); }
+
+/* New sections rise in once as they are scrolled to. Only where the browser can tie an
+   animation to scrolling without script; everywhere else they are simply there. */
+@keyframes senda-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise { animation: senda-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .video-play, .cover-link img { transition: none; } .video-poster:hover .video-play { scale: 1; } .cover-link:hover img { transform: none; } }
+
 /* The thin strip at the very top of the landing page: loops right to left, pauses on hover. */
 @keyframes marquee-rtl { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .ticker-track { animation: marquee-rtl 38s linear infinite; }

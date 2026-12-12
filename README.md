@@ -339,6 +339,11 @@ src/lib/server   sign-in checks, payments, fees, job escrow, faucet (server only
                  oracle.ts reads Reflector prices (market.ts holds the back-up sources),
                  trustless.ts runs milestone escrows
 src/lib/stellar  amounts, network settings, transaction building
+src/content/blog articles as plain files (no CMS): one file per article plus index.ts, the list.
+                 The newest one is the "Latest from Senda" feature on the homepage and gets
+                 its own page at /blog/<slug>. Steps to add one are at the top of index.ts
+public/blog      each article's cover (cover.png 1200 x 630 for link previews, cover.webp for the page)
+public/video     the Senda film for the homepage. It is only downloaded when a visitor presses play
 public/partners  optional: drop an official partner logo here as <name>.svg (privy, reflector,
                  trustless-work, web3-iloilo ...) and the landing page shows it instead of the name
 supabase/        database tables, functions and access rules
@@ -358,6 +363,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Done | Pay from a chat, a plainer confirm screen, shorter amounts |
 | Done | Full wallet activity, milestone jobs in XLM or USDC, sturdier sign-up and job offers |
 | Done | Reactions on posts and chats, a live notification count, live prices with back-up sources, new landing page and sign-up steps |
+| Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |

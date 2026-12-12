@@ -24,7 +24,7 @@ test("reduced motion: the backdrop, the hero cards and the top strip stand still
   const page = await ctx.newPage();
   await page.goto("/");
   const moving = await page.evaluate(() =>
-    [...document.querySelectorAll(".backdrop i, .bob, .ticker-track")].filter((el) => getComputedStyle(el).animationName !== "none").length,
+    [...document.querySelectorAll(".backdrop i, .bob, .ticker-track, .rise")].filter((el) => getComputedStyle(el).animationName !== "none").length,
   );
   expect(moving).toBe(0);
   await ctx.close();
@@ -51,11 +51,94 @@ test("team, roadmap and partners are present; no tech jargon in the hero", async
   expect(hero).not.toMatch(/stellar|blockchain|usdc|xlm|smart contract|on-chain/i);
 });
 
+test("About picture is decorative, sized and never causes sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  const scene = page.locator("#about .about-scene");
+  await expect(scene).toHaveAttribute("aria-hidden", "true");
+  await scene.scrollIntoViewIfNeeded();
+  await expect.poll(() => scene.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(300);
+  // Something gets drawn once it is on screen: the canvas is not blank.
+  const painted = () => page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>("#about canvas")!;
+    if (!c.width || !c.height) return false;
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true;
+    return false;
+  });
+  await expect.poll(painted, { timeout: 8000 }).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("the film downloads nothing until play is pressed, then plays in place with controls", async ({ page }) => {
+  const film: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/video/")) film.push(r.url()); });
+  await page.goto("/");
+  await page.locator("#watch").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  expect(await page.locator("video").count()).toBe(0);
+  expect(film).toEqual([]);
+  const play = page.getByRole("button", { name: /Play the Senda film/ });
+  expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await play.click();
+  const video = page.locator("#watch video");
+  await expect(video).toBeVisible();
+  await expect(video).toHaveAttribute("controls", "");
+  await expect.poll(() => film.length).toBeGreaterThan(0);
+  expect(page.url()).not.toContain("/blog"); // still on the homepage: no pop-up, no new page
+});
+
+test("Latest from Senda shows one article and opens its own page", async ({ page }) => {
+  await page.goto("/");
+  const latest = page.locator("#latest");
+  await expect(latest.getByRole("heading", { level: 3 })).toContainText("Senda's Journey to Stellar");
+  await expect(latest.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
+  // One feature only: no carousel controls, no "view all".
+  await expect(latest.getByRole("button")).toHaveCount(0);
+  await expect(latest.getByText(/view all/i)).toHaveCount(0);
+  await latest.getByRole("link", { name: /Read full story/ }).click();
+  await expect(page).toHaveURL(/\/blog\/senda-stellar-instaward$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("From a Startup Idea to First Place");
+  await expect(page.getByText("And here we are.")).toBeVisible();
+  await expect(page.getByText(/not affiliated with, sponsored by or endorsed by the Stellar Development Foundation/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("article page: search and share details, share links, and the way back", async ({ page, request }) => {
+  await page.goto("/blog/senda-stellar-instaward");
+  await expect(page).toHaveTitle(/Senda's Journey to Stellar Instawards/);
+  const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`).first().getAttribute("content");
+  expect(await meta("og:type")).toBe("article");
+  expect(await meta("og:image")).toMatch(/\/blog\/senda-stellar-instaward\/cover\.png$/);
+  expect(await meta("twitter:card")).toBe("summary_large_image");
+  expect((await meta("description"))!.length).toBeLessThanOrEqual(160);
+  expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toMatch(/\/blog\/senda-stellar-instaward$/);
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
+  expect(data["@type"]).toBe("BlogPosting");
+  expect(data.author.name).toBe("Miles");
+  for (const name of [/Share on X/, /Share on LinkedIn/, /Share on Facebook/]) {
+    const link = page.getByRole("link", { name }).first();
+    await expect(link).toHaveAttribute("target", "_blank");
+    expect(await link.getAttribute("href")).toContain(encodeURIComponent("/blog/senda-stellar-instaward"));
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(page.getByRole("button", { name: /Copy link/ }).first()).toBeVisible();
+  const cover = await request.get("/blog/senda-stellar-instaward/cover.png");
+  expect(cover.status()).toBe(200);
+  expect((await request.get("/blog/not-an-article")).status()).toBe(404);
+  const map = await (await request.get("/sitemap.xml")).text();
+  expect(map).toContain("/blog/senda-stellar-instaward");
+  await page.getByRole("link", { name: /Latest from Senda/ }).first().click();
+  await expect(page).toHaveURL(/\/#latest$/);
+});
+
 test("FAQ is keyboard operable", async ({ page }) => {
   await page.goto("/#faq");
-  const q = page.getByText("Is this real money?");
-  await q.focus();
+  const item = page.locator("#faq details").filter({ hasText: "Is this real money?" });
+  const question = item.locator("summary");
+  await question.focus();
+  await expect(question).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(item).toHaveAttribute("open", "");
   await expect(page.getByText(/preview uses free test money/)).toBeVisible();
 });
 

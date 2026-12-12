@@ -46,7 +46,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
     if (reason) step({ action: "dispute", index: i, reason });
   }
   async function resolve(i: number, amount: string) {
-    const share = await dialog.ask({ title: `Settle milestone ${i + 1}`, message: `This milestone holds ${Number(amount)} ${asset}. Enter the freelancer's share. The rest goes back to the client.`, label: "Freelancer's share (USDC)", placeholder: "0", minLength: 1, maxLength: 20, confirmLabel: "Continue" });
+    const share = await dialog.ask({ title: `Settle milestone ${i + 1}`, message: `This milestone holds ${Number(amount)} ${asset}. Enter the freelancer's share. The rest goes back to the client.`, label: `Freelancer's share (${asset})`, placeholder: "0", minLength: 1, maxLength: 20, confirmLabel: "Continue" });
     if (share !== null) step({ action: "resolve", index: i, freelancerAmount: share.trim() });
   }
 
@@ -69,7 +69,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
             </li>
             <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3">
               <span className="min-w-0"><b>2. Lock the payment.</b> <span className="text-slate">Moves the full amount into the escrow.</span></span>
-              <button className="btn-primary" disabled={!escrow?.deployTx} onClick={() => step({ action: "fund" })}><Lock size={16} aria-hidden /> Lock <Amount value={total.toFixed(7)} decimals={2} /> USDC</button>
+              <button className="btn-primary" disabled={!escrow?.deployTx} onClick={() => step({ action: "fund" })}><Lock size={16} aria-hidden /> Lock <Amount value={total.toFixed(7)} decimals={2} /> {asset}</button>
             </li>
           </ol>
         )
