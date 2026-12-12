@@ -96,6 +96,21 @@ describe("live testnet: contracts cover every money feature in the app", () => {
     expect(t1 - t0).toBe(fee - (fee * 2000n) / 10_000n);
   });
 
+  it("wallet activity shows those contract payments for the payer and for the person paid", async () => {
+    const { getPaymentHistory } = await import("@/lib/stellar/account");
+    const [mine, theirs] = await Promise.all([getPaymentHistory(alice.publicKey(), 30), getPaymentHistory(ben.publicKey(), 30)]);
+    // Alice paid 10 XLM three times (send, tip, purchase). Each row is the full 10, fee included, to Ben.
+    const out = mine.items.filter((i) => i.type === "contract" && i.direction === "out");
+    expect(out.length).toBe(3);
+    for (const i of out) { expect(i.asset).toBe("XLM"); expect(Number(i.amount)).toBe(10); expect(i.counterparty).toBe(ben.publicKey()); }
+    // Ben received 9.95, 9.75 and 9.75 from Alice.
+    const got = theirs.items.filter((i) => i.type === "contract" && i.direction === "in");
+    expect(got.map((i) => Number(i.amount)).sort()).toEqual([9.75, 9.75, 9.95]);
+    for (const i of got) expect(i.counterparty).toBe(alice.publicKey());
+    // The first funding of each wallet is still listed.
+    expect(mine.items.some((i) => i.type === "create_account")).toBe(true);
+  });
+
   it("send to a brand-new wallet creates it (plain payment, no fee)", async () => {
     const fresh2 = Keypair.random();
     const p = await buildPay({ from: alice.publicKey(), to: fresh2.publicKey(), code: "XLM", gross: XLM(2), kind: "send", allowCreate: true });

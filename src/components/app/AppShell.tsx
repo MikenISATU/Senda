@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           {searchOpen && <div className="w-full lg:hidden"><PeopleSearch autoFocus onNavigate={() => setSearchOpen(false)} /></div>}
         </header>
-        <main id="main" className="min-w-0 flex-1 pb-28 md:pb-12">{children}</main>
+        <main id="main" className="min-w-0 flex-1 pb-[calc(8.5rem+env(safe-area-inset-bottom))] md:pb-12">{children}</main>
       </div>
 
       <RightRail />

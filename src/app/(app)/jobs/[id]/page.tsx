@@ -35,7 +35,7 @@ type D = {
 
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
-  const { api, wallet, config } = useSession();
+  const { api, wallet, config, profile } = useSession();
   const { run } = useTx();
   const router = useRouter();
   const { data, error, mutate } = useSWR(`/api/jobs/${id}`, (u: string) => api<D>(u), { refreshInterval: 15_000 });
@@ -61,7 +61,8 @@ export default function JobPage() {
   const reviewOver = oc && oc.proofAt ? data.now >= oc.proofAt + oc.reviewPeriod : false;
   const staleDispute = oc && oc.disputedAt ? data.now >= oc.disputedAt + 30 * 86400 : false;
   const active = oc && !["Paid", "Refunded", "Resolved"].includes(oc.status);
-  const myPendingOffer = data.offers.find((o) => o.status === "pending" && role === "freelancer");
+  // The offer is addressed to me by my profile, not by role: I only become "freelancer" after accepting it.
+  const myPendingOffer = data.offers.find((o) => o.status === "pending" && o.freelancer_id === profile?.id);
   const pendingForMe = data.offers.find((o) => o.status === "pending");
 
   return (
@@ -160,7 +161,7 @@ export default function JobPage() {
           </section>
 
           {byMilestone && data.milestones.length > 0 && (
-            <MilestonePanel jobId={id} status={job.status} role={role} milestones={data.milestones} escrow={data.milestoneEscrow} configured={!!config?.milestonesConfigured} explorer={EXPLORER} onChange={refresh} />
+            <MilestonePanel jobId={id} asset={job.asset} status={job.status} role={role} milestones={data.milestones} escrow={data.milestoneEscrow} configured={!!config?.milestonesConfigured} explorer={EXPLORER} onChange={refresh} />
           )}
 
           {escrow && (
@@ -185,7 +186,7 @@ export default function JobPage() {
             <p className="mt-3 max-w-prose whitespace-pre-wrap">{job.description}</p>
           </section>
 
-          {job.status === "DRAFT" && role === "viewer" && <ApplyForm jobId={id} applied={data.applications.length > 0} onDone={() => mutate()} />}
+          {job.status === "DRAFT" && role !== "client" && <ApplyForm jobId={id} asset={job.asset} applied={data.applications.length > 0} onDone={() => mutate()} />}
 
           {role === "client" && job.status === "DRAFT" && (
             <section className="sheet p-5" aria-labelledby="apps-h">
@@ -222,20 +223,33 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex items-start justify-between gap-4 px-3.5 py-2.5"><dt className="text-slate">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>;
 }
 
-function ApplyForm({ jobId, applied, onDone }: { jobId: string; applied: boolean; onDone: () => void }) {
+function ApplyForm({ jobId, asset, applied, onDone }: { jobId: string; asset: string; applied: boolean; onDone: () => void }) {
   const { api } = useSession();
   const [note, setNote] = useState("");
   const [amt, setAmt] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (sending) return;
+    setErr(null); setSending(true);
+    try {
+      await api(`/api/jobs/${jobId}/apply`, { body: { note, proposedAmount: amt.trim() || undefined } });
+      onDone();
+    } catch (x) {
+      // A second tap while the first was still sending: the application is in, so show that instead of an error.
+      if ((x as { status?: number }).status === 409) onDone(); else setErr((x as Error).message);
+    } finally { setSending(false); }
+  }
   if (applied) return <Notice tone="success">You applied. The client will send an offer if it's a fit.</Notice>;
   return (
     <section className="sheet p-5" aria-labelledby="apply-h">
       <h2 id="apply-h" className="text-lg font-semibold">Apply</h2>
-      <form className="mt-3 space-y-3" onSubmit={async (e) => { e.preventDefault(); setErr(null); try { await api(`/api/jobs/${jobId}/apply`, { body: { note, proposedAmount: amt || undefined } }); onDone(); } catch (x) { setErr((x as Error).message); } }}>
+      <form className="mt-3 space-y-3" onSubmit={send}>
         <div><label className="label" htmlFor="note">Why you're a fit</label><textarea id="note" className="field min-h-24 py-2.5" value={note} onChange={(e) => setNote(e.target.value)} required maxLength={2000} /></div>
-        <div className="sm:max-w-xs"><label className="label" htmlFor="pa">Your price (optional)</label><input id="pa" className="field tabular" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} /></div>
+        <div className="sm:max-w-xs"><label className="label" htmlFor="pa">Your price in {asset} (optional)</label><input id="pa" className="field tabular" inputMode="decimal" placeholder="0.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></div>
         <ActionError error={err} onClose={() => setErr(null)} />
-        <button className="btn-primary">Send application</button>
+        <button className="btn-primary" disabled={sending || !note.trim()}>{sending ? "Sending" : "Send application"}</button>
       </form>
     </section>
   );

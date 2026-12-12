@@ -22,12 +22,12 @@ const Body = z.object({
 export const POST = route(async (req: NextRequest, { params }: Ctx) => {
   const { id } = await params;
   const c = await requireUser(req);
-  const from = requireWallet(c);
   await rateLimit(`pay:${c.profile.id}`, 20, 60);
   const b = await body(req, Body);
 
   const members = must(await db().from("conversation_members").select("profile_id").eq("conversation_id", id)) as { profile_id: string }[];
   if (!members.some((m) => m.profile_id === c.profile.id)) throw forbidden();
+  const from = requireWallet(c);
   const conversation = must(await db().from("conversations").select("kind").eq("id", id).maybeSingle()) as { kind: string } | null;
   if (!conversation) throw notFound("Conversation not found.");
   if (conversation.kind !== "dm") throw bad("Use the job's funded escrow for job payments.");

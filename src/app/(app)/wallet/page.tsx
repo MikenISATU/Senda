@@ -17,7 +17,7 @@ import type { PreparedIntent } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 
 type W = WalletData;
-type H = { items: { id: string; txHash: string; createdAt: string; direction: "in" | "out"; asset: string; amount: string; counterparty: string | null; counterpartyUsername: string | null; explorerUrl: string; type: string; paid?: string }[]; next: string | null };
+type H = { items: { id: string; txHash: string; createdAt: string; direction: "in" | "out"; asset: string; amount: string; counterparty: string | null; counterpartyUsername: string | null; counterpartyLabel?: string | null; label?: string | null; explorerUrl: string; type: string; paid?: string }[]; next: string | null };
 
 /** How many activity rows show at first, and how many each "Show more" adds. */
 const ACTIVITY_FIRST = 5;
@@ -117,7 +117,7 @@ export default function WalletPage() {
           <h2 id="hist-h" className="text-lg font-semibold">Activity</h2>
           {activity.length > 0 && <p className="text-sm text-slate">Showing {Math.min(shown, activity.length)} of {activity.length}{moreOnServer ? "+" : ""}</p>}
         </div>
-        {!h.data ? <ListSkeleton rows={ACTIVITY_FIRST} label="Loading activity" /> : activity.length === 0 ? <Empty title="Nothing yet">Money you send or receive shows up here.</Empty> : (
+        {!h.data ? <ListSkeleton rows={ACTIVITY_FIRST} label="Loading activity" /> : activity.length === 0 ? <Empty title="Nothing yet">Everything you send, receive, tip, buy, swap or get paid for a job shows up here.</Empty> : (
           <>
             <ul className="sheet divide-y divide-line overflow-hidden rounded-3xl">
               {activity.slice(0, shown).map((i) => (
@@ -127,8 +127,8 @@ export default function WalletPage() {
                       {i.type === "swap" ? <Repeat size={17} aria-hidden /> : i.direction === "in" ? <ArrowDownLeft size={18} aria-hidden /> : <ArrowUpRight size={18} aria-hidden />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{i.type === "swap" ? `Swapped ${i.paid ?? ""}` : `${i.direction === "in" ? "From " : "To "}${i.counterpartyUsername ? `@${i.counterpartyUsername}` : shortAddr(i.counterparty)}`}</span>
-                      <span className="text-sm text-slate">{i.type === "swap" ? "Swap" : i.type === "create_account" ? "Account activation" : "Payment"}, {timeAgo(i.createdAt)} ago</span>
+                      <span className="block truncate font-semibold">{i.type === "swap" ? `Swapped ${i.paid ?? ""}` : `${i.direction === "in" ? "From " : "To "}${i.counterpartyUsername ? `@${i.counterpartyUsername}` : i.counterpartyLabel ?? shortAddr(i.counterparty)}`}</span>
+                      <span className="text-sm text-slate">{i.type === "swap" ? "Swap" : i.type === "create_account" ? "Account activation" : i.label ?? "Payment"}, {timeAgo(i.createdAt)} ago</span>
                     </span>
                     <span className={`tabular shrink-0 font-semibold ${i.direction === "in" ? "text-mint-deep" : ""}`}>{i.direction === "in" ? "+" : "-"}<Amount value={i.amount} asset={i.asset} decimals={7} /></span>
                   </a>

@@ -26,7 +26,7 @@ const Body = z.discriminatedUnion("action", [
 ]);
 
 const short = (c: string) => `${c.slice(0, 6)}...${c.slice(-6)}`;
-const usdc = (stroops: bigint) => `${formatAmount(stroops, 7)} USDC`;
+
 /** Database amounts can arrive as a number or a string. Either way, exact stroops. */
 const amt = (v: unknown) => toStroops(Number(v).toFixed(7));
 
@@ -63,6 +63,9 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
   const inFlight = must(await db().from("tx_intents").select("id").eq("kind", "milestone_escrow").eq("status", "submitted").contains("payload", { jobId: id }).limit(1)) as { id: string }[];
   if (inFlight.length) throw new HttpError(409, "The last step for this job is still being confirmed. Give it a moment, then try again.", "CONFLICT");
 
+  // The job's own currency. Milestone jobs can be in USDC or XLM.
+  const code: "XLM" | "USDC" = job.asset === "XLM" ? "XLM" : "USDC";
+  const money = (stroops: bigint) => `${formatAmount(stroops, 7)} ${code}`;
   let step: EscrowStep = "action";
   let built: { unsignedXdr: string; txHash: string; contractId?: string | null };
   let title: string;
@@ -77,17 +80,17 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
     const freelancer = await walletOf(job.freelancer_id);
     if (!freelancer) throw bad("The freelancer has no wallet.");
     if (amt(job.agreed_amount) !== total) throw bad("The agreed amount no longer matches the milestones. Send a new offer.");
-    if ((await getBalances(freelancer)).usdc === null) throw bad("The freelancer hasn't turned on USDC yet. Ask them to open their Senda wallet once, then try again.");
+    if (code === "USDC" && (await getBalances(freelancer)).usdc === null) throw bad("The freelancer hasn't turned on USDC yet. Ask them to open their Senda wallet once, then try again.");
     const fees = await feeConfig().catch(() => null);
     const feePercent = fees && !fees.paused ? fees.platformBps / 100 : 0;
     must(await db().from("tw_escrows").upsert({ job_id: id, client_address: signer, freelancer_address: freelancer, amount: fromStroops(total) }, { onConflict: "job_id" }));
-    built = await buildDeploy({ jobId: id, title: job.title, description: job.description, client: signer, freelancer, milestones: terms.map((m) => ({ description: m.description, amount: fromStroops(amt(m.amount)) })), platformFeePercent: feePercent });
+    built = await buildDeploy({ jobId: id, title: job.title, description: job.description, client: signer, freelancer, milestones: terms.map((m) => ({ description: m.description, amount: fromStroops(amt(m.amount)) })), platformFeePercent: feePercent, asset: code });
     step = "deploy";
     title = "Create the milestone escrow";
     payload.contractId = built.contractId ?? null;
     lines = [
       ...lines,
-      { label: "Milestones", value: `${terms.length}, total ${usdc(total)}` },
+      { label: "Milestones", value: `${terms.length}, total ${money(total)}` },
       { label: "Held by", value: "A Trustless Work escrow contract on Stellar, not by Senda" },
       { label: "Senda fee on each payout", value: `${feePercent}%` },
       { label: "This step", value: "Creates the escrow. No money moves yet." },
@@ -112,11 +115,16 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
       if (job.status !== "AWAITING_FUNDING") throw bad("This job is not waiting for funding.");
       if (signer !== escrow.client_address) throw bad("This escrow was created with a different wallet.");
       const bal = await getBalances(signer);
-      if (toStroops(trim7(bal.usdc ?? "0")) < total) throw bad(`Not enough USDC. You need ${usdc(total)} plus a small network fee in XLM.`);
+      if (code === "USDC") {
+        if (toStroops(trim7(bal.usdc ?? "0")) < total) throw bad(`Not enough USDC. You need ${money(total)} plus a small network fee in XLM.`);
+      } else if (toStroops(trim7(bal.xlmAvailable ?? "0")) < total + 5_000_000n) {
+        // Half an XLM is kept aside so the network fee can still be paid.
+        throw bad(`Not enough XLM. You need ${money(total)} plus a little extra for the network fee.`);
+      }
       built = await buildFund({ contractId, signer, amount: fromStroops(total) });
       step = "fund";
-      title = `Lock ${usdc(total)} in escrow`;
-      lines.push({ label: "You lock", value: usdc(total) }, { label: "Release", value: "One milestone at a time, only when you approve it" });
+      title = `Lock ${money(total)} in escrow`;
+      lines.push({ label: "You lock", value: money(total) }, { label: "Release", value: "One milestone at a time, only when you approve it" });
     } else {
       if (!escrow.fund_tx) throw bad("The payment is not locked yet.");
       const state = await syncMilestoneJob(id).catch(() => null);
@@ -127,7 +135,7 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
       if (!m || !term) throw bad("That milestone does not exist.");
       payload.index = b.index;
       payload.label = term.description.slice(0, 60);
-      lines.push({ label: `Milestone ${b.index + 1}`, value: term.description }, { label: "Amount", value: usdc(amt(term.amount)) });
+      lines.push({ label: `Milestone ${b.index + 1}`, value: term.description }, { label: "Amount", value: money(amt(term.amount)) });
       if (m.released) throw bad("That milestone is already paid.");
       if (m.resolved) throw bad("That milestone was already settled.");
 
@@ -161,13 +169,13 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
           split: [{ address: escrow.freelancer_address, amount: fromStroops(share) }, { address: escrow.client_address, amount: fromStroops(whole - share) }],
         });
         title = `Settle the dispute on milestone ${b.index + 1}`;
-        lines.push({ label: "Freelancer gets", value: usdc(share) }, { label: "Client gets back", value: usdc(whole - share) });
+        lines.push({ label: "Freelancer gets", value: money(share) }, { label: "Client gets back", value: money(whole - share) });
       }
     }
   }
 
   const tx = parseEscrowTx(built.unsignedXdr);
-  assertSafeEscrowTx(tx, { wallet: signer, step, contractId: step === "deploy" ? null : (payload.contractId as string), fundStroops: step === "fund" ? total : undefined });
+  assertSafeEscrowTx(tx, { wallet: signer, step, contractId: step === "deploy" ? null : (payload.contractId as string), fundStroops: step === "fund" ? total : undefined, asset: code });
   return ok(
     await createIntent({
       caller: c, kind: "milestone_escrow", provider: "soroban", tx, payload,

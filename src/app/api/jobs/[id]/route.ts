@@ -14,7 +14,12 @@ export const GET = route(async (req: NextRequest, { params }: Ctx) => {
   const viewer = await optionalUser(req);
   let job = await loadJob(id);
   const role = viewer ? roleIn(job, viewer) : "viewer";
-  if ((PRIVATE.has(job.status) || job.status === "CANCELLED") && role === "viewer") throw forbidden("This job is private to its participants.");
+  // Someone holding a pending offer is part of the job already. They only become "the freelancer" once they accept,
+  // so without this they could not open the job to read the offer and answer it.
+  const offered = viewer && role === "viewer" && job.status === "OFFERED"
+    ? !!(await db().from("job_offers").select("id").eq("job_id", id).eq("freelancer_id", viewer.profile.id).eq("status", "pending").limit(1).maybeSingle()).data
+    : false;
+  if ((PRIVATE.has(job.status) || job.status === "CANCELLED") && role === "viewer" && !offered) throw forbidden("This job is private to its participants.");
   // A mediator only sees non-open jobs while they are disputed.
   if (role === "mediator" && job.status !== "DISPUTED" && job.status !== "DRAFT") throw forbidden("This job is private to its participants.");
   let escrow = (await db().from("escrows").select("*").eq("job_id", id).maybeSingle()).data as Record<string, unknown> | null;

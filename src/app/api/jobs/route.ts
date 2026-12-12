@@ -12,7 +12,14 @@ export const GET = route(async (req: NextRequest) => {
   let q = db().from("jobs").select(`*, client:profiles!jobs_client_id_fkey(${PUBLIC_PROFILE_FIELDS}), freelancer:profiles!jobs_freelancer_id_fkey(${PUBLIC_PROFILE_FIELDS})`).order("created_at", { ascending: false }).limit(50);
   if (scope === "mine") {
     if (!viewer) return ok([]);
-    q = q.or(`client_id.eq.${viewer.profile.id},freelancer_id.eq.${viewer.profile.id}`);
+    // "My jobs" also lists jobs I applied to or was offered, so an offer is easy to find and answer.
+    const me = viewer.profile.id;
+    const [offers, applied] = await Promise.all([
+      db().from("job_offers").select("job_id").eq("freelancer_id", me).eq("status", "pending"),
+      db().from("applications").select("job_id").eq("freelancer_id", me).in("status", ["pending", "shortlisted"]),
+    ]);
+    const extra = [...new Set([...(offers.data ?? []), ...(applied.data ?? [])].map((r) => (r as { job_id: string }).job_id))].filter((x) => /^[0-9a-f-]{36}$/.test(x));
+    q = q.or(`client_id.eq.${me},freelancer_id.eq.${me}${extra.length ? `,id.in.(${extra.join(",")})` : ""}`);
   } else {
     q = q.eq("status", "DRAFT");
   }
@@ -43,14 +50,13 @@ export const POST = route(async (req: NextRequest) => {
     const job = must(await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: b.budget, asset: b.asset, deadline: b.deadline }).select("*").single());
     return ok(job);
   }
-  // Milestone job: held by a Trustless Work escrow, in USDC, and the budget is the sum of the parts.
+  // Milestone job: held by a Trustless Work escrow, in USDC or XLM, and the budget is the sum of the parts.
   if (!twConfig()) throw bad("Milestone payments are not switched on yet. Post it as a single payment instead.");
-  if (b.asset !== "USDC") throw bad("Milestone jobs are paid in USDC.");
   const parts = b.milestones.map((m) => toStroops(m.amount));
   if (parts.some((p) => p <= 0n)) throw bad("Every milestone needs an amount above zero.");
   const total = parts.reduce((n, p) => n + p, 0n);
   const job = must(
-    await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: fromStroops(total), asset: "USDC", deadline: b.deadline, escrow_provider: "trustless_work" }).select("*").single(),
+    await db().from("jobs").insert({ client_id: c.profile.id, title: b.title, description: b.description, role: b.role ?? null, budget: fromStroops(total), asset: b.asset, deadline: b.deadline, escrow_provider: "trustless_work" }).select("*").single(),
   ) as { id: string };
   const { error } = await db().from("job_milestones").insert(b.milestones.map((m, i) => ({ job_id: job.id, idx: i, description: m.description, amount: fromStroops(parts[i]) })));
   if (error) {

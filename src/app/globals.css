@@ -58,6 +58,17 @@
     min-height: 44px;
 }
 
+/* iPhone browsers give date and time fields their own minimum width, which pushes them past the card. */
+.field[type="date"], .field[type="datetime-local"], .field[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 42px;
+}
+.field::-webkit-date-and-time-value { text-align: left; }
+
 .label { @apply mb-1.5 block text-sm font-semibold text-ink; }
 .hint { @apply mt-1.5 text-sm text-slate; }
 .sheet { @apply rounded-[var(--radius-sheet)] bg-white ring-1 ring-line; }

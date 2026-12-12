@@ -29,8 +29,10 @@ It runs on the Stellar test network today. Balances are free test money with no 
 | Swap | Change XLM to USDC or back inside your own wallet at the live price. You see the exact amounts first, and Senda takes no fee. |
 | Tip a post | The creator is paid straight away. |
 | Sell a post | Mark a post as Premium and set your own price in USDC. The post stays visible to everyone; buyers become owners. Bidding is planned for later. |
+| Apply for a job | Open a job, say why you're a fit and, if you like, name your price. The client sends an offer, you open the job to accept it, and it then shows under your jobs. |
 | Hire someone | You lock the payment before work starts. It is released when you approve the work, refunded if the deadline passes with nothing delivered, or split by a mediator if you disagree. |
 | Hire by milestone | Split a job into parts, each with its own amount. You lock the total once, then approve and pay each part as it is delivered. A disagreement freezes only that part. Held by a [Trustless Work](https://www.trustlesswork.com) escrow. |
+| See your activity | The wallet lists every movement of your money: sends, payments received, tips, post purchases and sales, swaps and job payments, each with who it was with and what it was for. |
 | See what it is worth | Balances, amounts and swaps show their value at the market price, in dollars or another currency you pick. Prices come from the [Reflector](https://reflector.network) oracle. |
 
 Every payment follows the same steps:
@@ -244,7 +246,7 @@ How it is built ([`src/lib/server/trustless.ts`](src/lib/server/trustless.ts)):
 
 Things to know:
 
-- Milestone jobs are paid in USDC.
+- Milestone jobs are paid in USDC or XLM, chosen when the job is posted. Funding is only accepted in the job's own currency.
 - Senda holds the admin and dispute resolver roles. Neither can approve a milestone, release money or receive it. The admin can change an escrow's settings, so it should become a multi-signature wallet before real money.
 - A milestone job has no automatic refund at the deadline. If nothing is delivered, the client opens a dispute and the mediator settles it.
 - This runs on Trustless Work's v2 API, which is on Stellar testnet.
@@ -346,6 +348,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Done | Wallet, feed, chat, tips, paid posts, job payments, fee contract |
 | Done | Market prices from Reflector, milestone jobs on Trustless Work |
 | Done | Pay from a chat, a plainer confirm screen, shorter amounts |
+| Done | Full wallet activity, milestone jobs in XLM or USDC, sturdier sign-up and job offers |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |

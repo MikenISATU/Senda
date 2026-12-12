@@ -94,7 +94,7 @@ export const GET = route(async (req: NextRequest) => {
         });
         if (!error) {
           indexed++;
-          if (it.direction === "in") {
+          if (it.direction === "in" && it.type !== "contract") {
             const seen = await db().from("notifications").select("id").eq("profile_id", w.profile_id).eq("entity_id", it.txHash).maybeSingle();
             if (!seen.data) await db().from("notifications").insert({ profile_id: w.profile_id, type: "payment", entity_type: "tx", entity_id: it.txHash, body: `You received ${formatAmount(it.amount, 7)} ${it.asset}` });
           }

@@ -16,9 +16,10 @@ export const POST = route(async (req: NextRequest) => {
   await rateLimit(`session:${privyUserId}`, 30, 60);
   let link = must(await db().from("profile_private").select("profile_id").eq("privy_user_id", privyUserId).maybeSingle()) as { profile_id: string } | null;
   if (!link) {
-    const identity = await getPrivyIdentity(privyUserId);
+    // The email is only kept for support. If Privy is slow to answer, the account is still created.
+    const identity = await getPrivyIdentity(privyUserId).catch(() => null);
     const profile = must(await db().from("profiles").insert({}).select("id").single()) as { id: string };
-    const { error } = await db().from("profile_private").insert({ profile_id: profile.id, privy_user_id: privyUserId, email: identity.email });
+    const { error } = await db().from("profile_private").insert({ profile_id: profile.id, privy_user_id: privyUserId, email: identity?.email ?? null });
     if (error) {
       await db().from("profiles").delete().eq("id", profile.id);
       if (error.code !== "23505") throw new Error(error.message);

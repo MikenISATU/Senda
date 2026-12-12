@@ -31,7 +31,7 @@ function built(source: string, root: Call, o: { fee?: string; extraOp?: boolean 
   return b.build().toXDR();
 }
 
-async function check(xdrText: string, o: { step: "deploy" | "fund" | "action"; contractId?: string | null; fundStroops?: bigint }) {
+async function check(xdrText: string, o: { step: "deploy" | "fund" | "action"; contractId?: string | null; fundStroops?: bigint; asset?: "XLM" | "USDC" }) {
   const { assertSafeEscrowTx, parseEscrowTx } = await import("@/lib/server/trustless");
   return assertSafeEscrowTx(parseEscrowTx(xdrText), { wallet, ...o });
 }
@@ -40,6 +40,19 @@ describe("milestone escrow: what Senda will ask a person to sign", () => {
   it("accepts funding that moves exactly the agreed USDC into this job's escrow", async () => {
     const tx = built(wallet, { contract: escrow, fn: "fund_escrow", subs: [transfer(wallet, escrow, AMOUNT)] });
     await expect(check(tx, { step: "fund", contractId: escrow, fundStroops: AMOUNT })).resolves.toBeUndefined();
+  });
+
+  it("an XLM job is funded in XLM only, and a USDC job in USDC only", async () => {
+    const XLM = Asset.native().contractId(Networks.TESTNET);
+    const inXlm = built(wallet, { contract: escrow, fn: "fund_escrow", subs: [transfer(wallet, escrow, AMOUNT, XLM)] });
+    await expect(check(inXlm, { step: "fund", contractId: escrow, fundStroops: AMOUNT, asset: "XLM" })).resolves.toBeUndefined();
+    // The same XLM transfer is refused for a USDC job, and a USDC transfer is refused for an XLM job.
+    await expect(check(inXlm, { step: "fund", contractId: escrow, fundStroops: AMOUNT })).rejects.toThrow(/unexpected token movement/);
+    const inUsdc = built(wallet, { contract: escrow, fn: "fund_escrow", subs: [transfer(wallet, escrow, AMOUNT)] });
+    await expect(check(inUsdc, { step: "fund", contractId: escrow, fundStroops: AMOUNT, asset: "XLM" })).rejects.toThrow(/unexpected token movement/);
+    // On an XLM job, a step that should move no money still may not move XLM.
+    const sneaky = built(wallet, { contract: escrow, fn: "approve_milestone", subs: [transfer(wallet, Keypair.random().publicKey(), 1n, XLM)] });
+    await expect(check(sneaky, { step: "action", contractId: escrow, asset: "XLM" })).rejects.toThrow(/unexpected token movement/);
   });
 
   it("refuses funding with a different amount, a different destination or a second transfer", async () => {

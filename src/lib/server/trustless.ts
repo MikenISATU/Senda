@@ -96,7 +96,7 @@ const V2 = "/escrow/multi-release/v2";
 
 export type MilestoneTerm = { description: string; amount: string };
 
-export function buildDeploy(a: { jobId: string; title: string; description: string; client: string; freelancer: string; milestones: MilestoneTerm[]; platformFeePercent: number }) {
+export function buildDeploy(a: { jobId: string; title: string; description: string; client: string; freelancer: string; milestones: MilestoneTerm[]; platformFeePercent: number; asset?: "XLM" | "USDC" }) {
   const cfg = requireTw();
   return twFetch<Built>(cfg, `${V2}/deploy`, {
     signer: a.client,
@@ -113,7 +113,7 @@ export function buildDeploy(a: { jobId: string; title: string; description: stri
     },
     platformFee: a.platformFeePercent,
     milestones: a.milestones.map((m) => ({ description: m.description, amount: Number(m.amount), receiver: a.freelancer, status: "pending", approvalsTarget: 1 })),
-    trustline: { contractId: assetContractId("USDC") },
+    trustline: { contractId: assetContractId(a.asset ?? "USDC") },
   }).catch(twHttpError);
 }
 
@@ -179,11 +179,11 @@ export type EscrowStep = "deploy" | "fund" | "action";
  *  - it comes from their wallet, is one contract call, and has a sane fee
  *  - after deploy, the call targets this job's escrow contract and nothing else
  *  - their signature authorizes no token movement at all, except when funding,
- *    where it must be exactly one USDC transfer of the agreed amount from their
- *    wallet into this job's escrow
+ *    where it must be exactly one transfer of the agreed amount, in the job's own
+ *    currency (USDC unless told otherwise), from their wallet into this job's escrow
  * Anything else is refused and never shown for signing.
  */
-export function assertSafeEscrowTx(tx: Transaction, o: { wallet: string; step: EscrowStep; contractId?: string | null; fundStroops?: bigint }) {
+export function assertSafeEscrowTx(tx: Transaction, o: { wallet: string; step: EscrowStep; contractId?: string | null; fundStroops?: bigint; asset?: "XLM" | "USDC" }) {
   if (tx.source !== o.wallet) throw unsafe("wrong source wallet");
   if (BigInt(tx.fee) > MAX_FEE_STROOPS) throw unsafe("network fee too high");
   if (tx.operations.length !== 1) throw unsafe("more than one operation");
@@ -201,8 +201,8 @@ export function assertSafeEscrowTx(tx: Transaction, o: { wallet: string; step: E
     if (target !== o.contractId) throw unsafe("call targets a different contract");
   }
 
-  const usdc = assetContractId("USDC");
-  const tokens = new Set([usdc, assetContractId("XLM")]);
+  const jobToken = assetContractId(o.asset ?? "USDC");
+  const tokens = new Set([assetContractId("USDC"), assetContractId("XLM")]);
   let funded = 0;
   for (const entry of op.auth ?? []) {
     walk(entry.rootInvocation, (f) => {
@@ -212,7 +212,7 @@ export function assertSafeEscrowTx(tx: Transaction, o: { wallet: string; step: E
       const name = call.functionName.toString();
       if (!tokens.has(target) && !TOKEN_MOVERS.has(name)) return;
       // From here on this is a token call made with the person's authority.
-      if (o.step !== "fund" || target !== usdc || name !== "transfer") throw unsafe("unexpected token movement");
+      if (o.step !== "fund" || target !== jobToken || name !== "transfer") throw unsafe("unexpected token movement");
       const [from, to, amount] = call.args.map((v) => scValToNative(v) as unknown);
       if (from !== o.wallet) throw unsafe("transfer is not from your wallet");
       if (to !== o.contractId) throw unsafe("transfer does not go into this job's escrow");

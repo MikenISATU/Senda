@@ -17,13 +17,15 @@ export type MilestoneEscrow = {
 type Props = {
   jobId: string; status: string; role: "client" | "freelancer" | "mediator" | "viewer";
   milestones: MilestoneTerm[]; escrow: MilestoneEscrow | null; configured: boolean; explorer: string; onChange: () => void;
+  /** The job's currency. */
+  asset?: string;
 };
 
 /**
  * A job paid in parts. Each milestone is held by a Trustless Work escrow
  * contract on Stellar and is paid when the client approves it.
  */
-export function MilestonePanel({ jobId, status, role, milestones, escrow, configured, explorer, onChange }: Props) {
+export function MilestonePanel({ jobId, status, role, milestones, escrow, configured, explorer, onChange, asset = "USDC" }: Props) {
   const { api } = useSession();
   const { run } = useTx();
   const dialog = useDialog();
@@ -44,7 +46,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
     if (reason) step({ action: "dispute", index: i, reason });
   }
   async function resolve(i: number, amount: string) {
-    const share = await dialog.ask({ title: `Settle milestone ${i + 1}`, message: `This milestone holds ${Number(amount)} USDC. Enter the freelancer's share. The rest goes back to the client.`, label: "Freelancer's share (USDC)", placeholder: "0", minLength: 1, maxLength: 20, confirmLabel: "Continue" });
+    const share = await dialog.ask({ title: `Settle milestone ${i + 1}`, message: `This milestone holds ${Number(amount)} ${asset}. Enter the freelancer's share. The rest goes back to the client.`, label: "Freelancer's share (USDC)", placeholder: "0", minLength: 1, maxLength: 20, confirmLabel: "Continue" });
     if (share !== null) step({ action: "resolve", index: i, freelancerAmount: share.trim() });
   }
 
@@ -52,7 +54,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
     <section className="sheet p-5" aria-labelledby="ms-h">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="ms-h" className="text-lg font-semibold">Milestones</h2>
-        <p className="text-sm text-slate"><Amount value={paid.toFixed(7)} decimals={2} /> of <Amount value={total.toFixed(7)} asset="USDC" decimals={2} /> paid</p>
+        <p className="text-sm text-slate"><Amount value={paid.toFixed(7)} decimals={2} /> of <Amount value={total.toFixed(7)} asset={asset} decimals={2} /> paid</p>
       </div>
       <p className="mt-1 text-sm text-slate">Paid one part at a time. The money is held by a <a className="link" href="https://www.trustlesswork.com" target="_blank" rel="noreferrer">Trustless Work</a> escrow contract on Stellar, not by Senda.</p>
 
@@ -84,7 +86,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
             <li key={m.idx} className="px-3.5 py-3">
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0"><span className="text-slate">{m.idx + 1}.</span> <span className="font-semibold">{m.description}</span></p>
-                <p className="shrink-0 font-semibold"><Amount value={m.amount} asset="USDC" decimals={2} /></p>
+                <p className="shrink-0 font-semibold"><Amount value={m.amount} asset={asset} decimals={2} /></p>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold ${tone}`}>
@@ -105,7 +107,7 @@ export function MilestonePanel({ jobId, status, role, milestones, escrow, config
       {escrow?.contractId && (
         <dl className="mt-4 divide-y divide-line rounded-xl border border-line text-sm">
           <Row k="Public record" v={<a className="link inline-flex items-center gap-1" href={`${explorer}/contract/${escrow.contractId}`} target="_blank" rel="noreferrer">{escrow.contractId.slice(0, 6)}...{escrow.contractId.slice(-6)} <ExternalLink size={12} aria-hidden /></a>} />
-          {escrow.state && <Row k="Held in escrow now" v={<Amount value={escrow.state.balance} asset="USDC" decimals={2} />} />}
+          {escrow.state && <Row k="Held in escrow now" v={<Amount value={escrow.state.balance} asset={asset} decimals={2} />} />}
           {escrow.state && <Row k="Fee on each payout" v={`${escrow.state.platformFee}%`} />}
           {escrow.fundTx && <Row k="Lock receipt" v={<a className="link" href={`${explorer}/tx/${escrow.fundTx}`} target="_blank" rel="noreferrer">{escrow.fundTx.slice(0, 10)}...</a>} />}
         </dl>

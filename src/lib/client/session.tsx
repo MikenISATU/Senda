@@ -26,6 +26,25 @@ type SessionState = {
 
 const Ctx = createContext<SessionState | null>(null);
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Retries a set-up step when the cause is likely to pass on its own: no connection,
+ * a server hiccup, too many requests at once, or a wallet Privy is still creating.
+ * Anything else (a real "no") is thrown straight away.
+ */
+async function withRetry<T>(step: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await step();
+    } catch (e) {
+      const passing = e instanceof ApiError && (e.status === 0 || e.status >= 500 || e.status === 429 || e.code === "WALLET_PENDING");
+      if (!passing || i >= tries - 1) throw e;
+      await pause(900 * (i + 1));
+    }
+  }
+}
+
 /**
  * Bridges Privy auth to Senda:
  *   1. Privy email OTP login (Privy is the identity authority)
@@ -40,6 +59,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     status: "loading", error: null, profile: null, wallet: null, config: null, supabaseToken: null,
   });
   const provisioning = useRef(false);
+  /** The Privy user this session was last set up for, so the work is not repeated every time Privy refreshes its user object. */
+  const setUpFor = useRef<string | null>(null);
 
   const api = useCallback(<T,>(path: string, init?: { method?: string; body?: unknown }) => apiFetch<T>(getAccessToken, path, init), [getAccessToken]);
 
@@ -52,26 +73,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     if (!authenticated || !user) {
+      setUpFor.current = null;
       setS({ status: "signed-out", error: null, profile: null, wallet: null, config: null, supabaseToken: null });
       return;
     }
-    if (provisioning.current) return;
+    if (provisioning.current || setUpFor.current === user.id) return;
     provisioning.current = true;
     (async () => {
       try {
         setS((p) => ({ ...p, status: "provisioning" }));
-        const sess = await api<{ profile: Profile; wallet: string | null; supabase: { token: string } | null; config: PublicConfig }>("/api/session", { method: "POST", body: {} });
+        const sess = await withRetry(() => api<{ profile: Profile; wallet: string | null; supabase: { token: string } | null; config: PublicConfig }>("/api/session", { method: "POST", body: {} }));
         let wallet = sess.wallet;
         if (!wallet) {
           type LA = { type: string; chainType?: string; address?: string };
           let stellar = (user.linkedAccounts as unknown as LA[]).find((a) => a.type === "wallet" && a.chainType === "stellar")?.address;
           if (!stellar) {
-            const created = await createWallet({ chainType: "stellar" });
-            stellar = created.wallet.address;
+            try {
+              stellar = (await createWallet({ chainType: "stellar" })).wallet.address;
+            } catch (e) {
+              // Often the wallet exists already (made in another tab, or a moment ago). The server looks it up below.
+              console.warn("[senda] wallet creation did not finish in this tab; asking the server", e);
+            }
           }
-          const reg = await api<{ address: string }>("/api/wallet/register", { body: { address: stellar } });
+          // With no address, the server links the wallet Privy holds for this user, and waits briefly if it is still being made.
+          const reg = await withRetry(() => api<{ address: string }>("/api/wallet/register", { body: stellar ? { address: stellar } : {} }), 4);
           wallet = reg.address;
         }
+        setUpFor.current = user.id;
         setS({ status: "ready", error: null, profile: sess.profile, wallet, config: sess.config, supabaseToken: sess.supabase?.token ?? null });
       } catch (e) {
         const msg = e instanceof ApiError && e.code === "NOT_CONFIGURED" ? `Server setup incomplete: ${e.message}` : (e as Error).message;
@@ -81,6 +109,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, [ready, authenticated, user, api, createWallet]);
+
+  // The chat connection uses a token that lasts an hour. Renew it quietly while the app stays open.
+  useEffect(() => {
+    if (s.status !== "ready") return;
+    const t = setInterval(() => { refresh().catch(() => null); }, 45 * 60_000);
+    return () => clearInterval(t);
+  }, [s.status, refresh]);
 
   const value = useMemo<SessionState>(
     () => ({
