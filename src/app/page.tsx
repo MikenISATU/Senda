@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { siFacebook, siX } from "simple-icons";
+import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
-import { FeatureDemo } from "@/components/landing/FeatureDemo";
 import { Partners } from "@/components/landing/Partners";
 import { FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const WRAP = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
+const WRAP = "mx-auto w-full max-w-[1240px] px-5 md:px-10";
+
+/** The strip that loops across the very top of the page. */
+const TICKER = ["Free preview with test money", "Nothing real moves yet", "Built on Stellar", "Live on the test network", "Try it and tell us what you think"];
+
+const NAV = [["About", "#about"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["Team", "#team"], ["Partners", "#partners"], ["Questions", "#faq"]];
 
 const FEATURES = [
-  { title: "Send and request", body: "Pay @maria, or ask her to pay you right in chat. It lands in seconds.", tag: "$12.50 sent", tone: "bg-cobalt-soft text-cobalt-deep" },
-  { title: "Tip and sell", body: "Support posts you love. Sell your own at your price.", tag: "+$1.95 tip", tone: "bg-mint-soft text-mint-deep" },
-  { title: "Hire safely", body: "Your payment waits until you approve the work. Then it goes straight to them.", tag: "Held until done", tone: "bg-cobalt-soft text-cobalt-deep" },
-  { title: "Save", body: "Optional savings that can grow. Coming after our safety review.", tag: "Coming later", tone: "bg-mint-soft text-mint-deep" },
+  { title: "Send and request", body: "Pay @maria, or ask her to pay you right in chat. It lands in seconds.", tag: "$12.50 sent", tone: "bg-cobalt-soft text-cobalt-deep", span: "lg:col-span-3" },
+  { title: "Tip and sell", body: "Support posts you love. Sell your own at your price.", tag: "+$1.95 tip", tone: "bg-mint-soft text-mint-deep", span: "lg:col-span-3" },
+  { title: "Hire safely", body: "Your payment waits until you approve the work. Then it goes straight to them.", tag: "Held until done", tone: "bg-cobalt-soft text-cobalt-deep", span: "lg:col-span-4" },
+  { title: "Save", body: "Optional savings that can grow. Coming after our safety review.", tag: "Coming later", tone: "bg-mint-soft text-mint-deep", span: "lg:col-span-2" },
 ];
 
 const STEPS = [
@@ -30,6 +35,7 @@ const ROADMAP = [
   { when: "Next", title: "Review and launch", body: "Independent safety and legal checks, then real payments step by step." },
   { when: "Later", title: "Mobile app", body: "Senda in your pocket, on iPhone and Android." },
   { when: "Later", title: "Bidding", body: "Let buyers bid on your posts instead of paying a set price." },
+  { when: "Later", title: "Savings with APR", body: "Optional savings on your USDC with a yearly rate (APR) shown up front. Opens after our safety review. Rates will change and there is some risk." },
 ];
 
 const TEAM = [
@@ -38,10 +44,10 @@ const TEAM = [
   { name: "RyanChris Ariego", role: "UX Project Manager", initials: "RA", tone: "bg-ink" },
 ];
 
-// Logo shapes come from the simple-icons package, which tracks each brand's published mark.
+// Logo shapes come from the simple-icons package, which tracks each brand's published mark. They are shown in Senda's own colours.
 const SOCIALS = [
-  { label: "Senda on X", href: X_URL, icon: siX, fill: "currentColor" },
-  { label: "Senda on Facebook", href: FACEBOOK_URL, icon: siFacebook, fill: `#${siFacebook.hex}` },
+  { label: "Senda on X", href: X_URL, icon: siX },
+  { label: "Senda on Facebook", href: FACEBOOK_URL, icon: siFacebook },
 ];
 
 // Tells search engines who runs the site, which logo to show and which social accounts are ours.
@@ -62,153 +68,209 @@ const FAQ = [
   { q: "Does my balance grow on its own?", a: "No. Save is coming later, after our safety review. When it launches it will be optional, rates will change, and there will be some risk." },
 ];
 
+const CARD = "rounded-[1.6rem] bg-white card-lift";
+const EYEBROW = "text-[13px] font-extrabold uppercase tracking-[0.1em] text-cobalt-deep";
+
+function Ticker({ hidden }: { hidden?: boolean }) {
+  return (
+    <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
+      {[...TICKER, ...TICKER].map((t, i) => (
+        <li key={i} className="flex shrink-0 items-center gap-2.5 px-6 text-[13px] font-semibold">
+          <span aria-hidden className="size-1.5 rounded-full bg-mint" />{t}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function Landing() {
   return (
-    <div className="bg-cloud text-ink">
+    <div className="relative bg-cloud text-ink">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-cloud/85 backdrop-blur">
-        <div className={`${WRAP} flex h-16 items-center justify-between`}>
-          <Link href="/" className="flex items-center gap-2 font-display text-xl font-bold"><Logo /> Senda</Link>
-          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-            {[["About", "#about"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["Team", "#team"], ["Partners", "#partners"]].map(([t, h]) => (
-              <a key={h} href={h} className="tap inline-flex items-center rounded-full px-3 font-medium text-slate hover:text-ink">{t}</a>
-            ))}
-          </nav>
-          <Link href="/login" className="btn-ink">Open Senda</Link>
-        </div>
-      </header>
+      <Backdrop />
 
-      <main id="main">
-        <section className={`${WRAP} grid min-h-[calc(100dvh-4rem)] items-center overflow-x-clip gap-10 py-12 lg:grid-cols-2 lg:gap-16`}>
-          <div>
-            <h1 className="font-display text-[clamp(2.6rem,5.4vw,4.9rem)] font-bold leading-[0.98] tracking-[-0.035em]">
-              <span className="block">Send money.</span>
-              <span className="block">Share moments.</span>
-            </h1>
-            <p className="mt-6 max-w-[30rem] text-lg text-slate">Pay friends by username, tip creators and hire people safely. One simple app.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/login" className="btn-ink h-12 px-7 text-base">Open Senda</Link>
-              <a href="#how" className="btn-outline h-12 px-6 text-base">How it works</a>
-            </div>
-            <p className="mt-5 text-sm text-slate">Free preview with test money. Nothing real moves yet.</p>
+      <div className="relative z-10">
+        <div role="note" aria-label="About this preview" className="ticker overflow-hidden bg-ink py-2 text-white">
+          <div className="ticker-track flex w-max">
+            <Ticker />
+            <Ticker hidden />
           </div>
-          <FeatureDemo />
-        </section>
+        </div>
 
-        <section id="about" aria-labelledby="about-h" className="border-t border-line bg-white">
-          <div className={`${WRAP} py-20 md:py-28`}>
-            <h2 id="about-h" className="max-w-2xl text-4xl font-semibold md:text-5xl">Money, made social.</h2>
+        <header className="sticky top-0 z-40 pt-3">
+          <div className={WRAP}>
+            <div className="glass glass-blur flex h-[3.75rem] items-center justify-between gap-3 rounded-[1.4rem] pl-4 pr-2 md:pl-5">
+              <Link href="/" className="flex items-center gap-2 font-display text-xl font-bold"><Logo size={28} /> Senda</Link>
+              <nav aria-label="Primary" className="hidden items-center lg:flex">
+                {NAV.map(([t, h]) => (
+                  <a key={h} href={h} className="tap inline-flex items-center rounded-full px-3 font-medium text-slate hover:text-ink">{t}</a>
+                ))}
+              </nav>
+              <Link href="/login" className="btn-ink">Open Senda</Link>
+            </div>
+          </div>
+        </header>
+
+        <main id="main">
+          <section className={`${WRAP} overflow-x-clip pt-14 text-center md:pt-20`}>
+            <h1 className="font-display text-[clamp(2.9rem,8vw,6.2rem)] font-bold leading-[0.96] tracking-[-0.04em]">
+              <span className="block">Send money.</span>
+              <span className="block bg-gradient-to-r from-cobalt to-[#0E9C7F] bg-clip-text pb-[0.08em] text-transparent">Share moments.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-[34rem] text-[clamp(1.1rem,2vw,1.3rem)] text-slate">Pay friends by username, tip creators and hire people safely. One simple app.</p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/login" className="btn-ink h-[3.4rem] px-8 text-[17px]">Open Senda</Link>
+              <a href="#how" className="btn-outline h-[3.4rem] px-7 text-[17px]">How it works</a>
+            </div>
+
+            {/* A picture of the product: three example screens. Decorative, so hidden from screen readers. */}
+            <div aria-hidden className="fan mt-12 flex items-start justify-center pb-10 text-left text-sm md:mt-16">
+              <div className={`${CARD} fan-l bob mt-12 hidden w-[300px] shrink-0 p-[18px] [animation-delay:-2s] lg:block`}>
+                <p className="font-bold text-slate">Chat with @maria</p>
+                <p className="mt-3"><span className="inline-block max-w-[85%] rounded-[18px] bg-cloud px-3.5 py-2 ring-1 ring-line">Lunch was great! Can you send my half?</span></p>
+                <p className="mt-2 text-right"><span className="grad inline-block rounded-[18px] px-3.5 py-2 font-semibold">Sent you $12.50</span></p>
+                <p className="mt-2"><span className="inline-block rounded-[18px] bg-cloud px-3.5 py-2 ring-1 ring-line">Got it. Salamat!</span></p>
+              </div>
+              <div className={`${CARD} fan-c bob relative z-10 w-full max-w-[330px] shrink-0 p-[18px]`}>
+                <p className="flex items-center justify-between"><span className="font-bold text-slate">Total balance</span><span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-xs font-bold text-mint-deep">Live price</span></p>
+                <p className="tabular mt-1.5 font-display text-[38px] font-bold leading-tight tracking-tight">$152.40</p>
+                <p className="mt-3.5 flex justify-between border-t border-line py-2.5"><span>To @maria</span><b className="tabular">$12.50</b></p>
+                <p className="flex justify-between border-t border-line py-2.5"><span>Fee</span><b className="tabular">$0.06</b></p>
+                <p className="flex items-center gap-2 border-t border-line py-2.5 font-bold text-mint-deep"><span className="size-2 rounded-full bg-mint" />Arrived in 5 seconds</p>
+                <p className="grad mt-1.5 flex h-11 items-center justify-center rounded-full font-bold">Send</p>
+              </div>
+              <div className={`${CARD} fan-r bob mt-12 hidden w-[300px] shrink-0 p-[18px] [animation-delay:-3.5s] lg:block`}>
+                <p className="flex items-center justify-between"><b>Logo for a bakery</b><span className="rounded-full bg-cobalt-soft px-2.5 py-0.5 text-xs font-bold text-cobalt-deep">Job</span></p>
+                {[["Sketches", "$50", true], ["Final logo", "$200", true], ["Brand guide", "$50", false]].map(([t, a, done], i) => (
+                  <p key={String(t)} className={`flex items-center gap-2.5 border-t border-line py-2.5 ${i === 0 ? "mt-3" : ""}`}>
+                    <span className={`grid size-[22px] shrink-0 place-items-center rounded-full text-[13px] font-extrabold ${done ? "bg-mint text-night" : "bg-line text-slate"}`}>{done ? "✓" : i + 1}</span>
+                    <b className="flex-1 font-semibold">{t}</b><span className={`tabular ${done ? "" : "text-slate"}`}>{a}</span>
+                  </p>
+                ))}
+                <p className="mt-2.5 text-[13px] text-slate">$250 of $300 paid</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="about" aria-labelledby="about-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>
+            <p className={EYEBROW}>About</p>
+            <h2 id="about-h" className="mt-2.5 max-w-2xl text-4xl font-bold md:text-5xl">Money, made social.</h2>
             <p className="mt-3 text-lg text-slate">Your feed and your wallet in one place.</p>
-            <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-11 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
               {FEATURES.map((f) => (
-                <li key={f.title} className="flex flex-col rounded-[var(--radius-sheet)] bg-cloud p-6">
-                  <span className={`self-start rounded-full px-3 py-1 text-xs font-bold ${f.tone}`}>{f.tag}</span>
-                  <h3 className="mt-8 text-2xl font-semibold">{f.title}</h3>
+                <li key={f.title} className={`glass flex flex-col rounded-[1.75rem] p-6 md:p-7 ${f.span}`}>
+                  <span className={`self-start rounded-full px-3.5 py-1.5 text-[13.5px] font-bold ${f.tone}`}>{f.tag}</span>
+                  <h3 className="mt-auto pt-12 text-2xl font-bold md:text-[1.7rem]">{f.title}</h3>
                   <p className="mt-2 text-slate">{f.body}</p>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
+          </section>
 
-        <section id="how" aria-labelledby="how-h" className={`${WRAP} py-20 md:py-28`}>
-          <h2 id="how-h" className="text-4xl font-semibold md:text-5xl">How it works</h2>
-          <ol className="mt-12 grid gap-10 md:grid-cols-3">
-            {STEPS.map(([t, b], i) => (
-              <li key={t} className="border-t-2 border-ink pt-5">
-                <span className="font-display text-5xl font-bold text-cobalt">{i + 1}</span>
-                <h3 className="mt-4 text-2xl font-semibold">{t}</h3>
-                <p className="mt-2 text-slate">{b}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section id="roadmap" aria-labelledby="roadmap-h" className="bg-ink text-white">
-          <div className={`${WRAP} py-20 md:py-28`}>
-            <h2 id="roadmap-h" className="text-4xl font-semibold md:text-5xl">Roadmap</h2>
-            <p className="mt-3 text-lg text-white/70">We're in testnet now.</p>
-            <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {ROADMAP.map((r) => {
-                const now = r.when === "Now";
-                return (
-                  <li key={r.title} aria-current={now ? "step" : undefined} className={`rounded-[var(--radius-sheet)] p-6 ${now ? "bg-mint text-ink" : "bg-ink-2"}`}>
-                    <span className={`text-xs font-bold uppercase tracking-widest ${now ? "text-ink/70" : r.when === "Done" || r.when === "New" ? "text-mint" : "text-white/50"}`}>
-                      {now && <span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-ink align-middle" />}{r.when}
-                    </span>
-                    <h3 className="mt-6 text-2xl font-semibold">{r.title}</h3>
-                    <p className={`mt-2 ${now ? "text-ink/80" : "text-white/70"}`}>{r.body}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
-
-        <section id="team" aria-labelledby="team-h" className={`${WRAP} py-20 md:py-28`}>
-          <h2 id="team-h" className="text-4xl font-semibold md:text-5xl">Team</h2>
-          <p className="mt-3 text-lg text-slate">The people building Senda.</p>
-          <ul className="mt-12 grid gap-5 md:grid-cols-3">
-            {TEAM.map((m) => (
-              <li key={m.name} className="flex items-center gap-5 rounded-[var(--radius-sheet)] bg-white p-6 ring-1 ring-line md:flex-col md:items-start md:p-8">
-                <span className={`grid size-20 shrink-0 place-items-center rounded-full font-display text-2xl font-bold text-white ${m.tone}`} aria-hidden>{m.initials}</span>
-                <div>
-                  <h3 className="text-2xl font-semibold">{m.name}</h3>
-                  <p className="mt-1 text-slate">{m.role}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section id="partners" aria-labelledby="partners-h" className="border-y border-line bg-white">
-          <div className={`${WRAP} pt-20 md:pt-24`}>
-            <h2 id="partners-h" className="text-4xl font-semibold md:text-5xl">Partners</h2>
-            <p className="mt-3 text-lg text-slate">The network, tools and community Senda is built with.</p>
-          </div>
-          <div className="pb-16 pt-8 md:pb-20"><Partners /></div>
-        </section>
-
-        <section id="faq" aria-labelledby="faq-h" className={`${WRAP} py-20 md:py-28`}>
-          <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]">
-            <h2 id="faq-h" className="text-4xl font-semibold md:text-5xl">Questions</h2>
-            <div className="divide-y divide-line border-y border-line">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group py-1">
-                  <summary className="tap flex cursor-pointer list-none items-center justify-between gap-4 py-3 font-display text-lg font-semibold">
-                    {f.q}
-                    <span aria-hidden className="text-2xl text-cobalt transition-transform group-open:rotate-45">+</span>
-                  </summary>
-                  <p className="pb-4 text-slate">{f.a}</p>
-                </details>
+          <section id="how" aria-labelledby="how-h" className={`${WRAP} scroll-mt-24 pb-16 md:pb-24`}>
+            <p className={EYEBROW}>How it works</p>
+            <h2 id="how-h" className="mt-2.5 text-4xl font-bold md:text-5xl">Three steps, no crypto knowledge.</h2>
+            <ol className="mt-11 grid gap-4 md:grid-cols-3">
+              {STEPS.map(([t, b], i) => (
+                <li key={t} className="glass rounded-[1.75rem] p-6 md:p-7">
+                  <span aria-hidden className="grid size-[46px] place-items-center rounded-full bg-ink font-display text-xl font-bold text-white">{i + 1}</span>
+                  <h3 className="mt-6 text-[1.35rem] font-bold">{t}</h3>
+                  <p className="mt-1.5 text-slate">{b}</p>
+                </li>
               ))}
+            </ol>
+          </section>
+
+          <section id="roadmap" aria-labelledby="roadmap-h" className="scroll-mt-20 bg-ink text-white">
+            <div className={`${WRAP} py-20 md:py-28`}>
+              <h2 id="roadmap-h" className="text-4xl font-semibold md:text-5xl">Roadmap</h2>
+              <p className="mt-3 text-lg text-white/70">We're in testnet now.</p>
+              <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {ROADMAP.map((r) => {
+                  const now = r.when === "Now";
+                  return (
+                    <li key={r.title} aria-current={now ? "step" : undefined} className={`rounded-[var(--radius-sheet)] p-6 ${now ? "bg-mint text-ink" : "bg-ink-2"}`}>
+                      <span className={`text-xs font-bold uppercase tracking-widest ${now ? "text-ink/70" : r.when === "Done" || r.when === "New" ? "text-mint" : "text-white/50"}`}>
+                        {now && <span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-ink align-middle" />}{r.when}
+                      </span>
+                      <h3 className="mt-6 text-2xl font-semibold">{r.title}</h3>
+                      <p className={`mt-2 ${now ? "text-ink/80" : "text-white/70"}`}>{r.body}</p>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="bg-white">
-          <div className={`${WRAP} flex flex-col items-start justify-between gap-6 py-16 md:flex-row md:items-center md:py-20`}>
-            <h2 className="max-w-xl text-3xl font-semibold md:text-5xl">Try it with free test money.</h2>
-            <Link href="/login" className="btn-ink h-12 px-7 text-base">Open Senda</Link>
-          </div>
-        </section>
-      </main>
+          <section id="team" aria-labelledby="team-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>
+            <p className={EYEBROW}>Team</p>
+            <h2 id="team-h" className="mt-2.5 text-4xl font-bold md:text-5xl">The people building Senda.</h2>
+            <ul className="mt-11 grid gap-4 md:grid-cols-3">
+              {TEAM.map((m) => (
+                <li key={m.name} className={`${CARD} flex items-center gap-4 p-6`}>
+                  <span className={`grid size-[60px] shrink-0 place-items-center rounded-full font-display text-xl font-bold text-white ${m.tone}`} aria-hidden>{m.initials}</span>
+                  <div className="min-w-0">
+                    <h3 className="font-sans text-[1.1rem] font-bold tracking-normal">{m.name}</h3>
+                    <p className="text-slate">{m.role}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      <footer className="border-t border-line">
-        <div className={`${WRAP} flex flex-col gap-4 py-8 text-sm text-slate md:flex-row md:items-center md:justify-between`}>
-          <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
-          <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
-            {SOCIALS.map((s) => (
-              <li key={s.href}>
-                <a href={s.href} target="_blank" rel="noopener noreferrer" title={s.label} aria-label={`${s.label} (opens in a new tab)`} className="tap inline-flex items-center justify-center rounded-full border border-line bg-white text-ink hover:border-cobalt">
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d={s.icon.path} fill={s.fill} /></svg>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </footer>
+          <section id="partners" aria-labelledby="partners-h" className="scroll-mt-20 border-y border-line bg-white/80">
+            <div className={`${WRAP} pt-16 md:pt-20`}>
+              <h2 id="partners-h" className="text-4xl font-semibold md:text-5xl">Partners</h2>
+              <p className="mt-3 text-lg text-slate">The network, tools and community Senda is built with.</p>
+            </div>
+            <div className="pb-14 pt-8 md:pb-16"><Partners /></div>
+          </section>
+
+          <section id="faq" aria-labelledby="faq-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>
+            <div className="grid gap-8 lg:grid-cols-[1fr_1.7fr]">
+              <div>
+                <p className={EYEBROW}>Questions</p>
+                <h2 id="faq-h" className="mt-2.5 text-4xl font-bold md:text-5xl">Good to know.</h2>
+              </div>
+              <div className="border-b border-line">
+                {FAQ.map((f, i) => (
+                  <details key={f.q} open={i === 0} className="group border-t border-line">
+                    <summary className="tap flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[1.08rem] font-bold [&::-webkit-details-marker]:hidden">
+                      {f.q}
+                      <span aria-hidden className="font-display text-2xl font-medium text-cobalt transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="max-w-[62ch] pb-5 text-slate">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="try-h" className={`${WRAP} pb-16 md:pb-20`}>
+            <div className="rounded-[2.1rem] bg-ink px-6 py-12 text-center text-white md:py-16">
+              <h2 id="try-h" className="text-[clamp(2rem,5vw,3.4rem)] font-bold">Try Senda today.</h2>
+              <p className="mx-auto mt-3 max-w-[30rem] text-[#C9D3E6]">Free preview with test money. Nothing real moves yet.</p>
+              <Link href="/login" className="btn grad mt-7 h-[3.4rem] px-8 text-[17px] hover:brightness-110">Open Senda</Link>
+            </div>
+          </section>
+        </main>
+
+        <footer className="border-t border-line bg-cloud/70">
+          <div className={`${WRAP} flex flex-col gap-4 py-7 text-sm text-slate md:flex-row md:items-center md:justify-between`}>
+            <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
+            <ul aria-label="Senda on social media" className="flex flex-wrap gap-2">
+              {SOCIALS.map((s) => (
+                <li key={s.href}>
+                  <a href={s.href} target="_blank" rel="noopener noreferrer" title={s.label} aria-label={`${s.label} (opens in a new tab)`} className="tap inline-flex items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-cobalt-deep">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d={s.icon.path} fill="currentColor" /></svg>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

@@ -3,9 +3,10 @@
 import { ListSkeleton } from "@/components/ui/Loading";
 import Link from "next/link";
 import { useEffect } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Empty, timeAgo } from "@/components/ui/bits";
+import { UNREAD_KEY } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
 import type { PublicProfile } from "@/lib/client/types";
 
@@ -23,7 +24,12 @@ function hrefFor(n: N) {
 export default function NotificationsPage() {
   const { api } = useSession();
   const { data } = useSWR("/api/notifications", (u: string) => api<N[]>(u), { refreshInterval: 20_000 });
-  useEffect(() => { if (data?.some((n) => !n.read_at)) api("/api/notifications", { body: {} }).catch(() => null); }, [data, api]);
+  const { mutate } = useSWRConfig();
+  // Opening this page marks everything as seen, which also clears the number on the bell.
+  useEffect(() => {
+    if (!data?.some((n) => !n.read_at)) return;
+    api("/api/notifications", { body: {} }).then(() => mutate(UNREAD_KEY, { unread: 0 }, { revalidate: false })).catch(() => null);
+  }, [data, api, mutate]);
   return (
     <div className="mx-auto w-full max-w-[780px]">
       <PageHeader title="Notifications" />

@@ -38,7 +38,7 @@ export const POST = route(async (req: NextRequest) => {
           { label: "You get about", value: `${formatAmount(q.receive, 4)} ${q.to}` },
           { label: "At least", value: `${formatAmount(q.minReceive, 4)} ${q.to}` },
           { label: "Price", value: `1 ${q.from} = ${q.rate} ${q.to}` },
-          ...(market ? [{ label: "Market price (Reflector)", value: `1 ${q.from} = ${market.rate} ${q.to}` }, { label: "This swap is", value: marketLine(market) }] : []),
+          ...(market ? [{ label: `Market price (${market.source})`, value: `1 ${q.from} = ${market.rate} ${q.to}` }, { label: "This swap is", value: marketLine(market) }] : []),
           { label: "Senda fee", value: "None" },
           { label: "If the price drops", value: `More than ${SWAP_SLIPPAGE_BPS / 100}% and the swap is cancelled. Nothing moves.` },
         ],

@@ -96,6 +96,16 @@ const V2 = "/escrow/multi-release/v2";
 
 export type MilestoneTerm = { description: string; amount: string };
 
+/**
+ * Trustless Work takes its platform fee as a whole percent (1 = 1%) and refuses
+ * anything else. Senda's fee is set in hundredths of a percent, so it is rounded
+ * DOWN here: a 2.5% fee becomes 2% on milestone jobs, never more than Senda says it charges.
+ */
+export function escrowFeePercent(platformBps: number): number {
+  if (!Number.isFinite(platformBps) || platformBps <= 0) return 0;
+  return Math.min(99, Math.floor(platformBps / 100));
+}
+
 export function buildDeploy(a: { jobId: string; title: string; description: string; client: string; freelancer: string; milestones: MilestoneTerm[]; platformFeePercent: number; asset?: "XLM" | "USDC" }) {
   const cfg = requireTw();
   return twFetch<Built>(cfg, `${V2}/deploy`, {
@@ -111,7 +121,8 @@ export function buildDeploy(a: { jobId: string; title: string; description: stri
       disputeResolvers: [cfg.resolver],
       admin: cfg.admin,
     },
-    platformFee: a.platformFeePercent,
+    // Whole percent only (see escrowFeePercent). Rounded down again here so no caller can send a fraction.
+    platformFee: Math.max(0, Math.floor(a.platformFeePercent)),
     milestones: a.milestones.map((m) => ({ description: m.description, amount: Number(m.amount), receiver: a.freelancer, status: "pending", approvalsTarget: 1 })),
     trustline: { contractId: assetContractId(a.asset ?? "USDC") },
   }).catch(twHttpError);

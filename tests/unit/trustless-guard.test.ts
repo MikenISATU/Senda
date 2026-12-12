@@ -95,10 +95,20 @@ describe("milestone escrow: what Senda will ask a person to sign", () => {
     expect(() => parseEscrowTx("not-xdr")).toThrow(/will not ask you to sign/);
   });
 
+  it("sends the escrow fee as a whole percent, rounded down, because the service refuses fractions", async () => {
+    const { escrowFeePercent } = await import("@/lib/server/trustless");
+    expect(escrowFeePercent(250)).toBe(2); // Senda's 2.5% becomes 2% on milestone jobs
+    expect(escrowFeePercent(300)).toBe(3);
+    expect(escrowFeePercent(50)).toBe(0);
+    expect(escrowFeePercent(0)).toBe(0);
+    expect(escrowFeePercent(Number.NaN)).toBe(0);
+    for (const bps of [1, 99, 250, 999, 12345]) expect(Number.isInteger(escrowFeePercent(bps))).toBe(true);
+  });
+
   it("works out the job status from the escrow", async () => {
     const { jobStatusFor } = await import("@/lib/server/trustless");
     const m = (o: Partial<{ released: boolean; disputed: boolean; resolved: boolean }>) => ({ index: 0, description: "", amount: "1", status: "pending", evidence: "", approved: false, released: false, disputed: false, resolved: false, disputeReason: "", ...o });
-    const s = (milestones: ReturnType<typeof m>[]) => ({ balance: "0", platformFee: 2.5, mismatch: null, milestones });
+    const s = (milestones: ReturnType<typeof m>[]) => ({ balance: "0", platformFee: 2, mismatch: null, milestones });
     expect(jobStatusFor(s([m({}), m({ released: true })]))).toBe("IN_PROGRESS");
     expect(jobStatusFor(s([m({ disputed: true }), m({ released: true })]))).toBe("DISPUTED");
     expect(jobStatusFor(s([m({ released: true }), m({ released: true })]))).toBe("PAID");

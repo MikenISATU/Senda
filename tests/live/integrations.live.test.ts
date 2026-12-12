@@ -96,7 +96,7 @@ describe.skipIf(!twReady)("live testnet: Trustless Work milestone escrow", () =>
       expect(r.status, `${label} ${"error" in r ? r.error : ""}`).toBe("confirmed");
     };
 
-    const deploy = await buildDeploy({ jobId: randomUUID(), title: "Senda live check", description: "Milestone job created by pnpm test:live", client: client.publicKey(), freelancer: freelancer.publicKey(), milestones: terms, platformFeePercent: 2.5 });
+    const deploy = await buildDeploy({ jobId: randomUUID(), title: "Senda live check", description: "Milestone job created by pnpm test:live", client: client.publicKey(), freelancer: freelancer.publicKey(), milestones: terms, platformFeePercent: 2 });
     expect(deploy.contractId, "escrow address returned with the unsigned transaction").toMatch(/^C[A-Z2-7]{55}$/);
     const contractId = deploy.contractId!;
     await step("create escrow", deploy, client, { step: "deploy" });

@@ -19,17 +19,22 @@ test("tap targets in the header and hero are at least 44px", async ({ page }) =>
   }
 });
 
-test("reduced motion: demo does not auto-advance and tabs still switch", async ({ browser }) => {
+test("reduced motion: the backdrop, the hero cards and the top strip stand still", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/");
-  const tabs = page.getByRole("tab");
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-  await page.waitForTimeout(5000);
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-  await tabs.nth(2).click();
-  await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  const moving = await page.evaluate(() =>
+    [...document.querySelectorAll(".backdrop i, .bob, .ticker-track")].filter((el) => getComputedStyle(el).animationName !== "none").length,
+  );
+  expect(moving).toBe(0);
   await ctx.close();
+});
+
+test("with motion allowed, the top strip loops and the backdrop moves", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".ticker")).toContainText("Free preview with test money");
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".ticker-track")!).animationName)).toBe("marquee-rtl");
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".backdrop .floor")!).animationName)).toBe("backdrop-floor");
 });
 
 test("team, roadmap and partners are present; no tech jargon in the hero", async ({ page }) => {
@@ -38,6 +43,10 @@ test("team, roadmap and partners are present; no tech jargon in the hero", async
   await expect(page.getByText("Alicia Amor Cerrudo")).toBeVisible();
   await expect(page.locator("#roadmap [aria-current=step]")).toContainText("Testnet");
   await expect(page.locator("#partners")).toContainText("Web3 Iloilo");
+  await expect(page.locator("#roadmap")).toContainText("Bidding");
+  await expect(page.locator("#roadmap")).toContainText("Savings with APR");
+  // Both social links are there, drawn in Senda's own colours rather than each brand's.
+  for (const name of [/Senda on X/, /Senda on Facebook/]) await expect(page.getByRole("link", { name })).toBeVisible();
   const hero = await page.locator("main section").first().innerText();
   expect(hero).not.toMatch(/stellar|blockchain|usdc|xlm|smart contract|on-chain/i);
 });

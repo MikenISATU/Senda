@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Amount, Avatar } from "@/components/ui/bits";
 import { ErrorScreen, OfflineBar } from "@/components/ui/ErrorNote";
 import { Skeleton, Splash } from "@/components/ui/Loading";
+import { badgeText, useUnread } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
 import { Logo } from "@/components/Logo";
 import { PeopleSearch } from "./PeopleSearch";
@@ -95,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="hidden w-64 lg:block xl:w-72"><PeopleSearch /></div>
             <span className="lg:hidden"><button type="button" aria-label={searchOpen ? "Close search" : "Search people"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className="icon-btn">{searchOpen ? <X size={19} /> : <Search size={19} />}</button></span>
             <ThemeToggle />
-            <Link href="/notifications" aria-label="Notifications" className="icon-btn"><Bell size={19} /></Link>
+            <NotificationBell />
           </div>
           {searchOpen && <div className="w-full lg:hidden"><PeopleSearch autoFocus onNavigate={() => setSearchOpen(false)} /></div>}
         </header>
@@ -121,6 +122,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </ul>
       </nav>
     </div>
+  );
+}
+
+/** The bell in the header. A red number appears the moment something new arrives and clears when Notifications is opened. */
+function NotificationBell() {
+  const unread = useUnread();
+  const badge = badgeText(unread);
+  return (
+    <Link href="/notifications" aria-label={badge ? `Notifications, ${unread} new` : "Notifications"} className="icon-btn relative">
+      <Bell size={19} aria-hidden />
+      {badge && (
+        <span aria-hidden className="tabular absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#D92D20] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-cloud">{badge}</span>
+      )}
+      <span role="status" className="sr-only">{badge ? `${unread} new notifications` : ""}</span>
+    </Link>
   );
 }
 

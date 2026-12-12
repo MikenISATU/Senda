@@ -15,7 +15,7 @@ export const GET = route(async (req: NextRequest) => {
     from: q.from, to: q.to,
     send: formatAmount(q.send, 7), receive: formatAmount(q.receive, 7), minReceive: formatAmount(q.minReceive, 7),
     rate: q.rate, slippagePercent: SWAP_SLIPPAGE_BPS / 100,
-    // Reflector oracle price for the same pair, to show how good this price is.
+    // Live market price for the same pair, to show how good this price is.
     market: await marketCheck(q),
   });
 });

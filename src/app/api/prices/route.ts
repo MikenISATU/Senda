@@ -3,8 +3,9 @@ import { HttpError, ipHash, ok, rateLimit, route } from "@/lib/server/http";
 import { getPrices } from "@/lib/server/oracle";
 
 /**
- * Market prices from the Reflector oracle on Stellar, used to show what a
- * balance or an amount is worth. Read-only and public: it holds no user data.
+ * Live market prices, used to show what a balance or an amount is worth.
+ * Reflector (the oracle on Stellar) first, then GeckoTerminal and CoinGecko as
+ * back-ups. Read-only and public: it holds no user data.
  */
 export const GET = route(async (req: NextRequest) => {
   // Prices never touch user data, so a database problem must not hide them: only a real "too many requests" stops here.

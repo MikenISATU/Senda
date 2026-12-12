@@ -8,10 +8,10 @@ import { useSession } from "./session";
 const KEY = "senda.currency";
 const EVENT = "senda:currency";
 
-/** Market prices from the Reflector oracle. Undefined while loading or when prices are off. */
+/** Live market prices, refreshed every 30 seconds while the app is open. Undefined while loading or when prices are off. */
 export function usePrices() {
   const { api, config } = useSession();
-  const { data } = useSWR(config?.prices ? "/api/prices" : null, (u: string) => api<PriceSheet>(u), { refreshInterval: 120_000, shouldRetryOnError: false, revalidateOnFocus: false });
+  const { data } = useSWR(config?.prices ? "/api/prices" : null, (u: string) => api<PriceSheet>(u), { refreshInterval: 30_000, shouldRetryOnError: false, revalidateOnFocus: true, dedupingInterval: 10_000 });
   return data;
 }
 

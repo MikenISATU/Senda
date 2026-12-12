@@ -55,18 +55,19 @@ export async function assertCanSwap(address: string, q: SwapQuote) {
   }
 }
 
-export type MarketCheck = { rate: string; gapPercent: number; warn: boolean };
+export type MarketCheck = { rate: string; gapPercent: number; warn: boolean; source: string };
 
 /**
- * Compares the exchange's price with the Reflector oracle price, so a person
+ * Compares the exchange's price with the live market price, so a person
  * can see when a swap is a bad deal before approving it. Null when no market
  * price is available; the swap still works, just without the comparison.
  */
 export async function marketCheck(q: Pick<SwapQuote, "from" | "to" | "send" | "receive">): Promise<MarketCheck | null> {
-  const market = marketRate(await getPrices(), q.from, q.to);
-  if (market === null || q.send <= 0n) return null;
+  const sheet = await getPrices();
+  const market = marketRate(sheet, q.from, q.to);
+  if (!sheet || market === null || q.send <= 0n) return null;
   const gap = gapPercent(Number(q.receive) / Number(q.send), market);
-  return { rate: market.toFixed(4), gapPercent: Math.round(gap * 10) / 10, warn: gap <= -SWAP_WARN_BELOW_MARKET_PERCENT };
+  return { rate: market.toFixed(4), gapPercent: Math.round(gap * 10) / 10, warn: gap <= -SWAP_WARN_BELOW_MARKET_PERCENT, source: sheet.source };
 }
 
 /** One plain line for the review screen. */

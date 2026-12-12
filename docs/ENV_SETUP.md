@@ -29,7 +29,7 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase dashboard > your project > **Project Settings > API** (or **Connect**) > Project URL | Public | `.env.local`, Vercel | `/api/health` check `supabase: ok` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Same page: **anon public** key (newer projects call it **publishable** key, `sb_publishable_...`) | Public (RLS protects data) | `.env.local`, Vercel | Same |
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page: **service_role** key (newer projects: **secret** key, `sb_secret_...`) | **Secret** | `.env.local`, Vercel (Sensitive) | Same |
-| `SUPABASE_JWT_SECRET` | **Project Settings > JWT Keys > Legacy JWT secret** (reveal and copy) | **Secret** | `.env.local`, Vercel | Messages update instantly instead of every 4 seconds; `/api/health` shows `supabaseRealtimeJwt: true` |
+| `SUPABASE_JWT_SECRET` | **Project Settings > JWT Keys > Legacy JWT secret** (reveal and copy) | **Secret** | `.env.local`, Vercel | Messages, chat reactions and the number on the notification bell update instantly instead of every few seconds; `/api/health` shows `supabaseRealtimeJwt: true` |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | dashboard.privy.io > your app > **Configuration > App settings > Basics** > App ID | Public | `.env.local`, Vercel | Login page shows "Continue with email" instead of "Almost there" |
 | `NEXT_PUBLIC_PRIVY_CLIENT_ID` | Optional. Same area > **Clients** (only if you created an app client) | Public | `.env.local` | n/a |
 | `PRIVY_APP_SECRET` | Same Basics page > App secret (shown once when created; create a new one if lost) | **Secret** | `.env.local`, Vercel (Sensitive) | Sign-in completes and creates your profile |

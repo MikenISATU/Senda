@@ -105,6 +105,59 @@ describe("milestone jobs", () => {
   });
 });
 
+describe("reactions", () => {
+  const POST = "00000000-0000-0000-0000-0000000000a1";
+  const CONV = "00000000-0000-0000-0000-0000000000e1";
+  const MSG = "00000000-0000-0000-0000-0000000000e2";
+  const C = "00000000-0000-0000-0000-000000000003";
+
+  it("old likes become hearts, a like carries one known reaction, and the count still follows", async () => {
+    const db = await freshDb();
+    await db.exec(`insert into profiles (id, username) values ('${A}','alice'),('${B}','bob');
+      insert into posts (id, author_id, body) values ('${POST}','${A}','hello');
+      insert into likes (post_id, profile_id) values ('${POST}','${A}');
+      insert into likes (post_id, profile_id, reaction) values ('${POST}','${B}','fire');`);
+    expect((await db.query<{ reaction: string }>(`select reaction from likes order by reaction`)).rows.map((r) => r.reaction)).toEqual(["fire", "love"]);
+    expect((await db.query<{ n: number }>(`select like_count n from posts where id = '${POST}'`)).rows[0].n).toBe(2);
+    await db.exec(`update likes set reaction = 'haha' where profile_id = '${B}'`);
+    expect((await db.query<{ n: number }>(`select like_count n from posts where id = '${POST}'`)).rows[0].n).toBe(2);
+    await expect(db.exec(`update likes set reaction = 'angry' where profile_id = '${B}'`)).rejects.toThrow();
+    await expect(db.exec(`insert into likes (post_id, profile_id, reaction) values ('${POST}','${B}','wow')`)).rejects.toThrow(); // one per person per post
+  });
+
+  it("chat reactions: one per person per message, read only by people in that chat, never written from the browser", async () => {
+    const db = await freshDb();
+    await db.exec(`insert into profiles (id, username) values ('${A}','alice'),('${B}','bob'),('${C}','carol');
+      insert into conversations (id, kind, dm_key) values ('${CONV}','dm','k');
+      insert into conversation_members (conversation_id, profile_id) values ('${CONV}','${A}'),('${CONV}','${B}');
+      insert into messages (id, conversation_id, sender_id, body) values ('${MSG}','${CONV}','${A}','hi');
+      insert into message_reactions (message_id, profile_id, conversation_id, reaction) values ('${MSG}','${B}','${CONV}','like');`);
+    await expect(db.exec(`insert into message_reactions (message_id, profile_id, conversation_id, reaction) values ('${MSG}','${B}','${CONV}','wow')`)).rejects.toThrow();
+    await expect(db.exec(`update message_reactions set reaction = 'angry'`)).rejects.toThrow();
+    await db.exec(`update message_reactions set reaction = null`); // taking a reaction back keeps the row
+    await db.exec(`update message_reactions set reaction = 'fire'`);
+
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${A}"}', false);`);
+    expect((await db.query<{ reaction: string }>("select reaction from message_reactions")).rows).toEqual([{ reaction: "fire" }]);
+    await expect(db.exec(`insert into message_reactions (message_id, profile_id, conversation_id, reaction) values ('${MSG}','${A}','${CONV}','love')`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`update message_reactions set reaction = 'sad'`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`delete from message_reactions`)).rejects.toThrow(/permission denied/);
+    // Someone who is not in the chat sees nothing.
+    await db.exec(`select set_config('request.jwt.claims', '{"sub":"${C}"}', false);`);
+    expect((await db.query("select * from message_reactions")).rows).toHaveLength(0);
+    await db.exec(`reset role; set role anon;`);
+    await expect(db.query("select * from message_reactions")).rejects.toThrow(/permission denied/);
+  });
+
+  it("can be run twice without errors and is part of the one-file setup", async () => {
+    const db = await freshDb();
+    await db.exec(readFileSync("supabase/migrations/20261212000010_reactions.sql", "utf8"));
+    const live = await db.query<{ n: number }>("select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'message_reactions'");
+    expect(live.rows[0].n).toBe(1);
+    expect(readFileSync("supabase/RUN_THIS_IN_SUPABASE.sql", "utf8")).toContain(readFileSync("supabase/migrations/20261212000010_reactions.sql", "utf8").trim());
+  });
+});
+
 describe("review fixes", () => {
   it("hides tx XDR and Privy wallet ids from clients", async () => {
     const db = await freshDb();

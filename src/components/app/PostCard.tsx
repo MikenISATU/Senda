@@ -8,6 +8,8 @@ import { Amount, Avatar, timeAgo } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
 import type { Post, PreparedIntent } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
+import { DEFAULT_REACTION, emojiOf, labelOf, nextReaction, type ReactionKey } from "@/lib/reactions";
+import { ReactionPicker } from "./Reactions";
 import { TipModal } from "./TipModal";
 
 export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?: () => void; onRemoved?: () => void }) {
@@ -22,11 +24,25 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
   const amt = shown.product ? Number(shown.product.price).toFixed(2).replace(/\.00$/, "") : "";
   const price = !shown.product ? "" : shown.product.asset === "USDC" ? `$${amt}` : `${amt} ${shown.product.asset}`;
 
-  async function like() {
-    const was = shown.liked;
-    const upd = { ...shown, liked: !was, like_count: shown.like_count + (was ? -1 : 1) };
-    setP(p.original ? { ...p, original: upd } : upd);
-    try { await api(`/api/posts/${shown.id}/like`, { body: {} }); } catch { setP(p); }
+  // The viewer's reaction. A like made before reactions existed counts as a heart.
+  const myReaction: ReactionKey | null = shown.liked ? shown.reaction ?? DEFAULT_REACTION : null;
+  const others = (shown.reactions ?? []).filter((r) => r.reaction !== myReaction).slice(0, 3);
+
+  /** A plain tap gives a heart or takes your reaction back. Picking from the row sets that reaction. */
+  async function react(picked?: ReactionKey) {
+    const tapped = picked ?? myReaction ?? DEFAULT_REACTION;
+    const next = nextReaction(myReaction, tapped);
+    const put = (x: Post) => setP(p.original ? { ...p, original: x } : x);
+    const counts = new Map((shown.reactions ?? []).map((r) => [r.reaction, r.count]));
+    if (myReaction) counts.set(myReaction, (counts.get(myReaction) ?? 1) - 1);
+    if (next) counts.set(next, (counts.get(next) ?? 0) + 1);
+    const reactions = [...counts].filter(([, n]) => n > 0).map(([reaction, count]) => ({ reaction, count })).sort((a, b) => b.count - a.count);
+    const upd = { ...shown, liked: !!next, reaction: next, reactions, like_count: Math.max(0, shown.like_count + (next ? 1 : 0) - (myReaction ? 1 : 0)) };
+    put(upd);
+    try {
+      const r = await api<{ liked: boolean; reaction: ReactionKey | null }>(`/api/posts/${shown.id}/like`, { body: { reaction: tapped } });
+      if (r.reaction !== next) put({ ...upd, liked: r.liked, reaction: r.reaction });
+    } catch { setP(p); }
   }
 
   return (
@@ -127,10 +143,15 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           </div>
         )}
 
-        <div className="-ml-2.5 mt-2 flex items-center text-slate">
-          <button onClick={like} aria-pressed={shown.liked} aria-label={shown.liked ? "Unlike" : "Like"} className={`tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink ${shown.liked ? "text-danger" : ""}`}>
-            <Heart size={21} fill={shown.liked ? "currentColor" : "none"} aria-hidden /> <span className="tabular text-sm">{shown.like_count}</span>
+        <div className="-ml-2.5 mt-2 flex flex-wrap items-center gap-y-1 text-slate">
+          <button onClick={() => react()} aria-pressed={shown.liked} aria-label={myReaction ? `Remove your reaction (${labelOf(myReaction)}). ${shown.like_count} reactions` : `Like. ${shown.like_count} reactions`} className={`tap inline-flex items-center gap-1.5 rounded-full pl-2.5 pr-1.5 hover:text-ink ${shown.liked ? "text-ink" : ""}`}>
+            {myReaction && myReaction !== DEFAULT_REACTION
+              ? <span aria-hidden className="grid size-[21px] place-items-center text-[19px] leading-none">{emojiOf(myReaction)}</span>
+              : <Heart size={21} className={shown.liked ? "text-danger" : ""} fill={shown.liked ? "currentColor" : "none"} aria-hidden />}
+            {others.length > 0 && <span aria-hidden className="flex -space-x-1 text-[15px] leading-none">{others.map((r) => <span key={r.reaction}>{emojiOf(r.reaction)}</span>)}</span>}
+            <span className="tabular text-sm">{shown.like_count}</span>
           </button>
+          <ReactionPicker current={myReaction} onPick={react} label="Choose a reaction" size="sm" />
           <Link href={`/p/${shown.id}`} aria-label="Comments" className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink">
             <MessageCircle size={21} aria-hidden /> <span className="tabular text-sm">{shown.comment_count}</span>
           </Link>
@@ -139,7 +160,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
             <Repeat2 size={21} aria-hidden /> <span className="tabular text-sm">{shown.repost_count}</span>
           </button>
           <span className="ml-auto" />
-          {Number(shown.tip_total_usdc) > 0 && <span className="rounded-full bg-mint-soft px-3 py-1 text-xs font-bold text-mint-deep">$<Amount value={shown.tip_total_usdc} /> in tips</span>}
+          {Number(shown.tip_total_usdc) > 0 && <span className="ml-2.5 whitespace-nowrap rounded-full bg-mint-soft px-3 py-1 text-xs font-bold text-mint-deep">$<Amount value={shown.tip_total_usdc} /> in tips</span>}
         </div>
       </div>
       {author?.username && <TipModal open={tipOpen} onClose={() => setTipOpen(false)} postId={shown.id} username={author.username} onTipped={onChange} />}

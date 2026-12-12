@@ -148,7 +148,7 @@ export default function WalletPage() {
   );
 }
 
-type Quote = { from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number; market: { rate: string; gapPercent: number; warn: boolean } | null };
+type Quote = { from: "XLM" | "USDC"; to: "XLM" | "USDC"; send: string; receive: string; minReceive: string; rate: string; slippagePercent: number; market: { rate: string; gapPercent: number; warn: boolean; source: string } | null };
 
 /** Swap between XLM and USDC inside your own wallet, at the live price. */
 function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string; usdc: string; onDone: () => void }) {
@@ -202,13 +202,16 @@ function SwapForm({ usdcOn, xlm, usdc, onDone }: { usdcOn: boolean; xlm: string;
 
       {q.data && valid && !waiting && (
         <dl className="space-y-1 px-1 text-sm text-slate">
-          <div className="flex justify-between gap-3"><dt>Price</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.rate} {q.data.to}</dd></div>
-          {q.data.market && <div className="flex justify-between gap-3"><dt>Market price (Reflector)</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.market.rate} {q.data.to}</dd></div>}
+          <div className="flex justify-between gap-3"><dt>{config?.network === "testnet" ? "Test exchange price" : "Exchange price"}</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.rate} {q.data.to}</dd></div>
+          {q.data.market && <div className="flex justify-between gap-3"><dt>Live market price ({q.data.market.source})</dt><dd className="tabular text-ink">1 {q.data.from} = {q.data.market.rate} {q.data.to}</dd></div>}
           <div className="flex justify-between gap-3"><dt>You get at least</dt><dd className="tabular text-ink"><Amount value={q.data.minReceive} decimals={4} /> {q.data.to}</dd></div>
           <div className="flex justify-between gap-3"><dt>Senda fee</dt><dd className="text-ink">None</dd></div>
         </dl>
       )}
       {q.data?.market?.warn && valid && !waiting && <Notice tone="warn">This price is {Math.abs(q.data.market.gapPercent)}% worse than the market price right now. You can still swap, or try a smaller amount.{config?.network === "testnet" ? " On the test network the exchange is thin, so its prices are often far from the real market." : ""}</Notice>}
+      {q.data?.market && !q.data.market.warn && q.data.market.gapPercent >= 5 && config?.network === "testnet" && valid && !waiting && (
+        <Notice tone="info">The test network's exchange is paying {q.data.market.gapPercent}% more than the real market right now. That only happens with test money. The live market price above is the real one.</Notice>
+      )}
       {q.error && valid && !waiting && <Notice tone="warn">{(q.error as Error).message}</Notice>}
       {needsUsdc && (
         <Notice tone="info">

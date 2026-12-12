@@ -12,10 +12,12 @@ import type { PreparedIntent, PublicProfile } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 import { uploadFile } from "@/lib/client/upload";
 import { tidyAmounts } from "@/lib/stellar/amount";
+import type { ReactionCount, ReactionKey } from "@/lib/reactions";
+import { applyReaction, ReactionChips, ReactionPicker } from "./Reactions";
 
 type Att = { id: string; file_name: string; mime: string; size_bytes: number; sha256: string | null; is_evidence: boolean };
 type PayReq = { id: string; requester_id: string; payer_id: string; asset: "XLM" | "USDC"; amount: string; note: string; status: "open" | "paid" | "declined" | "cancelled"; tx_hash: string | null };
-type M = { id: string; sender_id: string | null; kind: "text" | "proof" | "system" | "request"; body: string; created_at: string; attachments: Att[]; request?: PayReq | null };
+type M = { id: string; sender_id: string | null; kind: "text" | "proof" | "system" | "request"; body: string; created_at: string; attachments: Att[]; request?: PayReq | null; reactions?: ReactionCount[] };
 type R = { conversation: { id: string; kind: string; job_id: string | null; jobs: { title: string; status: string } | null }; members: PublicProfile[]; messages: M[] };
 
 /** Per-conversation chat. Realtime via Supabase (RLS-scoped JWT) when configured, else 4s polling. */
@@ -54,6 +56,21 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
   }, [id, load, supabaseToken]);
+
+  // Reactions from the other person show up live. Kept on its own channel so chat itself never depends on it.
+  useEffect(() => {
+    const sb = supabaseBrowser();
+    if (!sb || !supabaseToken) return;
+    const ch = sb.channel(`conv-react:${id}`).on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${id}` }, () => load()).subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, [id, load, supabaseToken]);
+
+  /** Shows the reaction at once, then saves it. If saving fails the real state is loaded back. */
+  async function react(m: M, key: ReactionKey) {
+    setData((d) => (d ? { ...d, messages: d.messages.map((x) => (x.id === m.id ? { ...x, reactions: applyReaction(x.reactions, key) } : x)) } : d));
+    try { await api(`/api/conversations/${id}/messages/${m.id}/reactions`, { body: { reaction: key } }); }
+    catch (x) { setErr((x as Error).message); load(); }
+  }
 
   useEffect(() => { onAttachmentsReady?.(pending); }, [pending, onAttachmentsReady]);
 
@@ -171,9 +188,12 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
               </li>
             );
           }
+          const myReaction = m.reactions?.find((r) => r.mine)?.reaction ?? null;
           return (
             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 ${m.kind === "proof" ? "bg-mint-soft ring-1 ring-mint" : mine ? "grad" : "bg-white ring-1 ring-line"}`}>
+              <div className={`flex max-w-[92%] flex-col gap-1 sm:max-w-[85%] ${mine ? "items-end" : "items-start"}`}>
+              <div className={`flex min-w-0 items-end gap-0.5 ${mine ? "flex-row-reverse" : ""}`}>
+              <div className={`min-w-0 rounded-2xl px-3.5 py-2 ${m.kind === "proof" ? "bg-mint-soft ring-1 ring-mint" : mine ? "grad" : "bg-white ring-1 ring-line"}`}>
                 {m.kind === "proof" && <p className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-mint-deep"><FileCheck2 size={15} aria-hidden /> Proof of work</p>}
                 {m.body && <p className="whitespace-pre-wrap break-words">{m.kind === "proof" ? m.body.replace(/^Proof of work\n/, "") : m.body}</p>}
                 {m.attachments.map((a) => (
@@ -182,6 +202,10 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
                   </button>
                 ))}
                 <p className={`mt-0.5 text-[11px] ${mine && m.kind !== "proof" ? "text-night/70" : "text-slate"}`}>{mine ? "You" : `@${name(m.sender_id)}`}, {timeAgo(m.created_at)} ago</p>
+              </div>
+              <ReactionPicker current={myReaction} onPick={(k) => react(m, k)} label="React to this message" size="sm" />
+              </div>
+              <ReactionChips reactions={m.reactions} onPick={(k) => react(m, k)} />
               </div>
             </li>
           );

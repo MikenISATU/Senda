@@ -1,6 +1,7 @@
 import "server-only";
 import { db, PUBLIC_PROFILE_FIELDS } from "./supabase";
 import { supabaseOrigin } from "../supabaseUrl";
+import { countReactions, DEFAULT_REACTION } from "../reactions";
 
 export type PostRow = {
   id: string; author_id: string; body: string; repost_of: string | null; is_premium: boolean; status: string;
@@ -26,12 +27,15 @@ export async function enrichPosts(rows: PostRow[], viewerId: string | null) {
   const all = [...rows, ...originals];
   const ids = [...new Set(all.map((r) => r.id))];
   const authorIds = [...new Set(all.map((r) => r.author_id))];
-  const [authors, media, products, likes] = await Promise.all([
+  const [authors, media, products, likes, reacted] = await Promise.all([
     db().from("profiles").select(PUBLIC_PROFILE_FIELDS).in("id", authorIds),
     db().from("post_media").select("id, post_id, bucket, storage_path, mime, is_premium").in("post_id", ids),
     db().from("products").select("id, post_id, price, asset, seller_id").in("post_id", ids),
     viewerId ? db().from("likes").select("post_id").eq("profile_id", viewerId).in("post_id", ids) : Promise.resolve({ data: [] as { post_id: string }[] }),
+    // Which reactions each post has. Before migration 0010 this column does not exist: every like then shows as a heart.
+    db().from("likes").select("post_id, profile_id, reaction").in("post_id", ids).limit(5000),
   ]);
+  const reactionRows = (reacted.error ? [] : reacted.data ?? []) as { post_id: string; profile_id: string; reaction: string | null }[];
   const productList = (products.data ?? []) as { id: string; post_id: string; price: string; asset: string; seller_id: string }[];
   const entitled = new Set<string>();
   const owners = new Map<string, number>();
@@ -77,6 +81,8 @@ export async function enrichPosts(rows: PostRow[], viewerId: string | null) {
       ...r,
       author: authorMap.get(r.author_id) ?? null,
       liked: likedSet.has(r.id),
+      reaction: likedSet.has(r.id) ? reactionRows.find((x) => x.post_id === r.id && x.profile_id === viewerId)?.reaction ?? DEFAULT_REACTION : null,
+      reactions: countReactions(reactionRows.filter((x) => x.post_id === r.id), viewerId).map(({ reaction, count }) => ({ reaction, count })),
       media: m,
       product: product ? { id: product.id, price: product.price, asset: product.asset } : null,
       owned,

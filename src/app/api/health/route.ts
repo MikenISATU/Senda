@@ -60,8 +60,9 @@ export const GET = route(async (req: NextRequest) => {
   if (present.priceOracle) {
     await run("priceOracle", async () => {
       const p = await getPrices(true);
-      if (!p?.usd.XLM) throw new Error("Cannot read the XLM price from Reflector.");
-      if (p.stale) throw new Error("Reflector's latest price is older than 30 minutes.");
+      if (!p?.usd.XLM) throw new Error("Cannot read the XLM price from Reflector, GeckoTerminal or CoinGecko.");
+      if (p.stale) throw new Error("No price source has a fresh price right now.");
+      if (p.source !== "Reflector") throw new Error(`Reflector has no fresh price. Prices are coming from the back-up source ${p.source}.`);
     });
   }
   if (present.milestoneEscrow) await run("milestoneEscrow", twHealth);

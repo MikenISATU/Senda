@@ -127,6 +127,71 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .link { @apply font-semibold text-cobalt-deep underline-offset-2 hover:underline; }
 
+/* ───────────── Moving backdrop ─────────────
+   The background of the Senda video, used behind the landing page and the
+   sign-up steps: two drifting glows, a dotted floor seen at an angle and a
+   few slow shapes. Only transforms and background-position move, so it stays
+   smooth on phones. Everything stops for people who ask for reduced motion. */
+.backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--color-cloud); }
+.backdrop i { position: absolute; display: block; }
+.backdrop .glow-a { width: min(1500px, 130vw); height: 900px; right: -22%; top: -360px; border-radius: 50%; background: radial-gradient(closest-side, rgba(65, 105, 245, 0.20), transparent); animation: backdrop-a 19s ease-in-out infinite alternate; }
+.backdrop .glow-b { width: min(1300px, 120vw); height: 820px; left: -26%; top: 44%; border-radius: 50%; background: radial-gradient(closest-side, rgba(36, 203, 168, 0.20), transparent); animation: backdrop-b 23s ease-in-out infinite alternate; }
+.backdrop .floor {
+  left: -400px; right: -400px; bottom: -30px; height: 820px;
+  transform: perspective(900px) rotateX(64deg); transform-origin: 50% 100%;
+  background-image: radial-gradient(circle, rgba(65, 105, 245, 0.38) 3.2px, transparent 3.8px); background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 92%); mask-image: linear-gradient(to top, #000 0%, transparent 92%);
+  animation: backdrop-floor 5s linear infinite;
+}
+.backdrop .shape { left: -140px; border-radius: 28%; background: rgba(65, 105, 245, 0.13); animation: backdrop-fly linear infinite; }
+.backdrop .shape:nth-of-type(even) { background: rgba(36, 203, 168, 0.16); }
+.backdrop .shape:nth-of-type(3n) { border-radius: 50%; }
+.backdrop .s1 { width: 96px; height: 96px; top: 12%; animation-duration: 46s; animation-delay: -6s; }
+.backdrop .s2 { width: 44px; height: 44px; top: 30%; animation-duration: 62s; animation-delay: -30s; }
+.backdrop .s3 { width: 70px; height: 70px; top: 55%; animation-duration: 52s; animation-delay: -18s; }
+.backdrop .s4 { width: 34px; height: 34px; top: 72%; animation-duration: 70s; animation-delay: -50s; }
+.backdrop .s5 { width: 110px; height: 110px; top: 40%; animation-duration: 58s; animation-delay: -42s; }
+.backdrop .s6 { width: 52px; height: 52px; top: 8%; animation-duration: 66s; animation-delay: -12s; }
+.backdrop .s7 { width: 60px; height: 60px; top: 84%; animation-duration: 49s; animation-delay: -28s; }
+.backdrop .s8 { width: 38px; height: 38px; top: 22%; animation-duration: 74s; animation-delay: -60s; }
+@keyframes backdrop-a { from { transform: translate(-90px, -30px); } to { transform: translate(110px, 60px); } }
+@keyframes backdrop-b { from { transform: translate(80px, 30px); } to { transform: translate(-90px, -50px); } }
+@keyframes backdrop-floor { to { background-position: -64px 64px; } }
+@keyframes backdrop-fly { from { transform: translateX(0) translateY(0) rotate(0deg); } 50% { transform: translateX(60vw) translateY(-26px) rotate(160deg); } to { transform: translateX(calc(100vw + 300px)) translateY(10px) rotate(320deg); } }
+
+/* See-through cards that sit on the backdrop. */
+.glass { background: rgba(255, 255, 255, 0.78); box-shadow: 0 0 0 1.5px rgba(220, 227, 242, 0.9); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass-blur { background: rgba(255, 255, 255, 0.70); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+.card-lift { box-shadow: 0 0 0 1.5px var(--color-line), 0 30px 70px -34px rgba(16, 27, 45, 0.32); }
+
+/* Landing hero: three product cards fanned out in 3D. Side cards hide on small screens. */
+.fan { perspective: 1600px; }
+.fan-l { transform: rotateY(22deg) rotateZ(-3deg) translateX(6px) translateZ(-60px); }
+.fan-c { transform: translateZ(60px); }
+.fan-r { transform: rotateY(-22deg) rotateZ(3deg) translateX(-6px) translateZ(-60px); }
+.tilt { perspective: 1400px; }
+.tilt > * { transform: rotateY(-14deg) rotateX(5deg); }
+@media (max-width: 1023px) { .fan-c, .tilt > * { transform: none; } }
+.bob { animation: senda-bob 5s ease-in-out infinite alternate; }
+@keyframes senda-bob { from { translate: 0 -7px; } to { translate: 0 7px; } }
+
+/* The thin strip at the very top of the landing page: loops right to left, pauses on hover. */
+@keyframes marquee-rtl { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ticker-track { animation: marquee-rtl 38s linear infinite; }
+.ticker:hover .ticker-track { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop i, .bob, .ticker-track { animation: none !important; }
+  .ticker-track { margin-inline: auto; }
+  .ticker-track > [aria-hidden] { display: none; }
+}
+
+/* Reaction row: pops up above the button. */
+.reaction-pop { animation: senda-pop 0.14s ease-out; }
+@media (prefers-reduced-motion: reduce) { .reaction-pop { animation: none; } }
+
 /* Partner strip: loops left to right, pauses on hover. */
 @keyframes marquee-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .marquee-track { animation: marquee-ltr 60s linear infinite; }

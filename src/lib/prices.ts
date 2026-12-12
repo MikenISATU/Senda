@@ -1,13 +1,22 @@
 /**
  * Price maths shared by the server and the browser. No network calls here.
- * Prices come from the Reflector oracle on Stellar (see lib/server/oracle.ts).
+ * Prices come from the Reflector oracle on Stellar, with GeckoTerminal and
+ * CoinGecko as back-ups when Reflector has no fresh price (see lib/server/oracle.ts).
  */
 
 export type PricedAsset = "XLM" | "USDC";
+export type PriceSource = "Reflector" | "GeckoTerminal" | "CoinGecko";
+
+export const PRICE_SOURCE_URL: Record<PriceSource, string> = {
+  Reflector: "https://reflector.network",
+  GeckoTerminal: "https://www.geckoterminal.com/stellar/pools",
+  CoinGecko: "https://www.coingecko.com/en/coins/stellar",
+};
 
 export type PriceSheet = {
-  source: "Reflector";
-  /** When the oracle last published, ISO time. Null when nothing could be read. */
+  /** Where the XLM and USDC prices came from this time. */
+  source: PriceSource;
+  /** When that source last published, ISO time. Null when nothing could be read. */
   updatedAt: string | null;
   /** True when the newest price is too old to show next to money. */
   stale: boolean;

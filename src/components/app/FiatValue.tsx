@@ -4,7 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { timeAgo } from "@/components/ui/bits";
 import { Modal } from "@/components/ui/Modal";
-import { currencies, formatFiat, valueIn, type PricedAsset, type PriceSheet } from "@/lib/prices";
+import { currencies, formatFiat, PRICE_SOURCE_URL, valueIn, type PricedAsset, type PriceSheet } from "@/lib/prices";
 import { useCurrency, usePrices, useValue } from "@/lib/client/prices";
 
 /** "about $12.34" next to an amount. Renders nothing when there is no price to show. */
@@ -79,7 +79,7 @@ export function CurrencyChoices({ sheet, currency, onPick }: { sheet: PriceSheet
         )}
       </ul>
       <p className="mt-4 text-sm text-slate">
-        Prices by <a className="link" href="https://reflector.network" target="_blank" rel="noreferrer">Reflector</a>{sheet.updatedAt ? `, updated ${timeAgo(sheet.updatedAt)} ago` : ""}. New currencies show up here as soon as Reflector lists them.
+        Live prices by <a className="link" href={PRICE_SOURCE_URL[sheet.source]} target="_blank" rel="noreferrer">{sheet.source}</a>{sheet.updatedAt ? `, updated ${timeAgo(sheet.updatedAt)} ago` : ""}. New currencies show up here as soon as Reflector lists them.
       </p>
     </div>
   );

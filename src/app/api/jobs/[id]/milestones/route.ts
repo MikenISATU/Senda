@@ -8,7 +8,7 @@ import { loadJob, roleIn } from "@/lib/server/jobs";
 import { db, must } from "@/lib/server/supabase";
 import {
   assertSafeEscrowTx, buildDeliver, buildDeploy, buildDispute, buildFund, buildRelease, buildResolve,
-  loadMilestones, loadTwEscrow, parseEscrowTx, requireTw, syncMilestoneJob, type EscrowStep,
+  loadMilestones, loadTwEscrow, parseEscrowTx, requireTw, syncMilestoneJob, type EscrowStep, escrowFeePercent,
 } from "@/lib/server/trustless";
 import { getBalances } from "@/lib/stellar/account";
 import { feeText, formatAmount, fromStroops, toStroops } from "@/lib/stellar/amount";
@@ -82,7 +82,8 @@ export const POST = route(async (req: NextRequest, { params }: { params: Promise
     if (amt(job.agreed_amount) !== total) throw bad("The agreed amount no longer matches the milestones. Send a new offer.");
     if (code === "USDC" && (await getBalances(freelancer)).usdc === null) throw bad("The freelancer hasn't turned on USDC yet. Ask them to open their Senda wallet once, then try again.");
     const fees = await feeConfig().catch(() => null);
-    const feePercent = fees && !fees.paused ? fees.platformBps / 100 : 0;
+    // The escrow service only takes a whole percent, so Senda's fee is rounded down for milestone jobs.
+    const feePercent = fees && !fees.paused ? escrowFeePercent(fees.platformBps) : 0;
     must(await db().from("tw_escrows").upsert({ job_id: id, client_address: signer, freelancer_address: freelancer, amount: fromStroops(total) }, { onConflict: "job_id" }));
     built = await buildDeploy({ jobId: id, title: job.title, description: job.description, client: signer, freelancer, milestones: terms.map((m) => ({ description: m.description, amount: fromStroops(amt(m.amount)) })), platformFeePercent: feePercent, asset: code });
     step = "deploy";

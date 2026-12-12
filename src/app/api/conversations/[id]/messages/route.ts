@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/server/auth";
 import { bad, body, forbidden, ok, rateLimit, route } from "@/lib/server/http";
 import { db, must, PUBLIC_PROFILE_FIELDS } from "@/lib/server/supabase";
+import { countReactions } from "@/lib/reactions";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,10 +29,17 @@ export const GET = route(async (req: NextRequest, { params }: Ctx) => {
     if (r.error) console.warn(`[chat] payment_requests unavailable (run supabase/migrations/20261025000005_payment_requests.sql): ${r.error.message}`);
     else reqs = (r.data ?? []) as { message_id: string }[];
   }
+  // Reactions live in a table added by migration 0010. Until it is run, chat works without them.
+  let reactions: { message_id: string; profile_id: string; reaction: string | null }[] = [];
+  if (msgs.length) {
+    const r = await db().from("message_reactions").select("message_id, profile_id, reaction").eq("conversation_id", id).not("reaction", "is", null).in("message_id", msgs.map((m) => m.id));
+    if (r.error) console.warn(`[chat] message_reactions unavailable (run supabase/migrations/20261212000010_reactions.sql): ${r.error.message}`);
+    else reactions = (r.data ?? []) as typeof reactions;
+  }
   const conv = must(await db().from("conversations").select("id, kind, job_id, jobs(title, status)").eq("id", id).single());
   const people = must(await db().from("conversation_members").select(`profile:profiles(${PUBLIC_PROFILE_FIELDS})`).eq("conversation_id", id)) as unknown as { profile: unknown }[];
   await db().from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", id).eq("profile_id", c.profile.id);
-  return ok({ conversation: conv, members: people.map((p) => p.profile), messages: msgs.map((m) => ({ ...m, attachments: atts.filter((a) => a.message_id === m.id), request: reqs.find((r) => r.message_id === m.id) ?? null })) });
+  return ok({ conversation: conv, members: people.map((p) => p.profile), messages: msgs.map((m) => ({ ...m, attachments: atts.filter((a) => a.message_id === m.id), request: reqs.find((r) => r.message_id === m.id) ?? null, reactions: countReactions(reactions.filter((r) => r.message_id === m.id), c.profile.id) })) });
 });
 
 export const POST = route(async (req: NextRequest, { params }: Ctx) => {
