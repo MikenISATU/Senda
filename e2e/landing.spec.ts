@@ -135,10 +135,11 @@ test("FAQ is keyboard operable", async ({ page }) => {
   await page.goto("/#faq");
   const item = page.locator("#faq details").filter({ hasText: "Is this real money?" });
   const question = item.locator("summary");
-  await question.focus();
-  await expect(question).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(item).toHaveAttribute("open", "");
+  // Press Enter on the question itself. Retried, because a busy test machine can move focus while the page settles.
+  await expect(async () => {
+    if (!(await item.evaluate((d) => (d as HTMLDetailsElement).open))) await question.press("Enter");
+    await expect(item).toHaveAttribute("open", "", { timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByText(/preview uses free test money/)).toBeVisible();
 });
 

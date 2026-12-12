@@ -204,6 +204,22 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .article-prose .article-sign { margin-top: 0.6em; }
 .article-prose .article-sign b { display: block; font-family: var(--font-display); font-size: 1.15em; color: var(--color-ink); }
 
+/* Team cards: the person's initials are the picture. */
+.team-art { color: #fff; }
+.team-art-cobalt { background: radial-gradient(90% 90% at 85% 0%, rgba(108, 140, 255, 0.9), transparent 60%), linear-gradient(160deg, #4169F5, #2D4FD6 55%, #17307A); }
+.team-art-mint { background: radial-gradient(90% 90% at 85% 0%, rgba(124, 232, 207, 0.85), transparent 60%), linear-gradient(160deg, #24CBA8, #12A88A 55%, #0B7A63); color: var(--color-night); }
+.team-art-ink { background: radial-gradient(90% 90% at 85% 0%, rgba(65, 105, 245, 0.55), transparent 62%), radial-gradient(80% 80% at 0% 100%, rgba(36, 203, 168, 0.3), transparent 60%), linear-gradient(160deg, #1B2A44, #101B2D 55%, #0A1120); }
+.team-dots {
+  position: absolute; left: -30%; right: -30%; bottom: -12%; height: 70%;
+  transform: perspective(520px) rotateX(64deg); transform-origin: 50% 100%;
+  background-image: radial-gradient(circle, currentColor 2px, transparent 2.6px); background-size: 34px 34px; opacity: 0.28;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 88%); mask-image: linear-gradient(to top, #000, transparent 88%);
+}
+.team-initials { font-size: clamp(2.6rem, 7.5vw, 7rem); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); text-shadow: 0 18px 40px rgba(10, 17, 32, 0.25); }
+.team-card { transition: box-shadow 0.3s ease; }
+@media (hover: hover) { .team-card:hover .team-initials { transform: translateY(-4%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .team-initials { transition: none; } .team-card:hover .team-initials { transform: none; } }
+
 /* New sections rise in once as they are scrolled to. Only where the browser can tie an
    animation to scrolling without script; everywhere else they are simply there. */
 @keyframes senda-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }

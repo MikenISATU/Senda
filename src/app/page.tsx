@@ -12,7 +12,7 @@ import { FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL 
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-const WRAP = "mx-auto w-full max-w-[1440px] px-5 md:px-10 xl:px-14";
+const WRAP = "mx-auto w-full max-w-[1760px] px-5 md:px-8 2xl:px-12";
 
 /** The strip that loops across the very top of the page. */
 const TICKER = ["Free preview with test money", "Nothing real moves yet", "Built on Stellar", "Live on the test network", "Try it and tell us what you think"];
@@ -20,10 +20,10 @@ const TICKER = ["Free preview with test money", "Nothing real moves yet", "Built
 const NAV = [["About", "#about"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["Team", "#team"], ["Partners", "#partners"], ["Questions", "#faq"]];
 
 const FEATURES = [
-  { title: "Send and request", body: "Pay @maria, or ask her to pay you right in chat. It lands in seconds.", tag: "$12.50 sent", tone: "bg-cobalt-soft text-cobalt-deep", span: "lg:col-span-3" },
-  { title: "Tip and sell", body: "Support posts you love. Sell your own at your price.", tag: "+$1.95 tip", tone: "bg-mint-soft text-mint-deep", span: "lg:col-span-3" },
-  { title: "Hire safely", body: "Your payment waits until you approve the work. Then it goes straight to them.", tag: "Held until done", tone: "bg-cobalt-soft text-cobalt-deep", span: "lg:col-span-4" },
-  { title: "Save", body: "Optional savings that can grow. Coming after our safety review.", tag: "Coming later", tone: "bg-mint-soft text-mint-deep", span: "lg:col-span-2" },
+  { title: "Send and request", body: "Pay @maria, or ask her to pay you right in chat. It lands in seconds.", tag: "$12.50 sent", tone: "bg-cobalt-soft text-cobalt-deep" },
+  { title: "Tip and sell", body: "Support posts you love. Sell your own at your price.", tag: "+$1.95 tip", tone: "bg-mint-soft text-mint-deep" },
+  { title: "Hire safely", body: "Your payment waits until you approve the work. Then it goes straight to them.", tag: "Held until done", tone: "bg-cobalt-soft text-cobalt-deep" },
+  { title: "Save", body: "Optional savings that can grow. Coming after our safety review.", tag: "Coming later", tone: "bg-mint-soft text-mint-deep" },
 ];
 
 const STEPS = [
@@ -42,10 +42,11 @@ const ROADMAP = [
   { when: "Later", title: "Savings with APR", body: "Optional savings on your USDC with a yearly rate (APR) shown up front. Opens after our safety review. Rates will change and there is some risk." },
 ];
 
+// Each person's title, shown as separate tags. "art" picks the colour of their card (see globals.css).
 const TEAM = [
-  { name: "Miles Kenneth Napilan", role: "Founder and Developer", initials: "MN", tone: "bg-cobalt" },
-  { name: "Alicia Amor Cerrudo", role: "Co-founder and Quality Analyst", initials: "AC", tone: "bg-mint-deep" },
-  { name: "RyanChris Ariego", role: "UX Project Manager", initials: "RA", tone: "bg-ink" },
+  { name: "Miles Kenneth Napilan", roles: ["Founder", "Developer"], initials: "MN", art: "team-art-cobalt" },
+  { name: "Alicia Amor Cerrudo", roles: ["Co-founder", "Quality Analyst"], initials: "AC", art: "team-art-mint" },
+  { name: "RyanChris Ariego", roles: ["UX Project Manager"], initials: "RA", art: "team-art-ink" },
 ];
 
 // Logo shapes come from the simple-icons package, which tracks each brand's published mark. They are shown in Senda's own colours.
@@ -166,11 +167,12 @@ export default function Landing() {
               </div>
               <AboutScene />
             </div>
-            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            {/* Four equal cards: one row on a wide screen, two by two on a tablet, stacked on a phone. */}
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {FEATURES.map((f) => (
-                <li key={f.title} className={`glass flex flex-col rounded-[1.75rem] p-6 md:p-7 ${f.span}`}>
-                  <span className={`self-start rounded-full px-3.5 py-1.5 text-[13.5px] font-bold ${f.tone}`}>{f.tag}</span>
-                  <h3 className="mt-auto pt-12 text-2xl font-bold md:text-[1.7rem]">{f.title}</h3>
+                <li key={f.title} className="glass grid grid-rows-[auto_auto_1fr] rounded-[1.75rem] p-6 md:p-7">
+                  <span className={`justify-self-start rounded-full px-3.5 py-1.5 text-[13.5px] font-bold ${f.tone}`}>{f.tag}</span>
+                  <h3 className="pt-10 text-2xl font-bold md:text-[1.7rem]">{f.title}</h3>
                   <p className="mt-2 text-slate">{f.body}</p>
                 </li>
               ))}
@@ -187,11 +189,6 @@ export default function Landing() {
               <Link href="/login" className="btn-outline h-12 px-6">Open Senda</Link>
             </div>
             <div className="mt-8"><VideoShowcase src="/video/senda-film-720.mp4" duration="1:00" title="the Senda film, one minute" /></div>
-            <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-slate">
-              {["1 minute", "Plays only when you press play", "Full screen available"].map((t) => (
-                <li key={t} className="flex items-center gap-2"><span aria-hidden className="size-[7px] rounded-full bg-mint" />{t}</li>
-              ))}
-            </ul>
           </section>
 
           <section id="how" aria-labelledby="how-h" className={`${WRAP} scroll-mt-24 pb-16 md:pb-24`}>
@@ -230,19 +227,30 @@ export default function Landing() {
           </section>
 
           <section id="team" aria-labelledby="team-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>
-            <p className={EYEBROW}>Team</p>
-            <h2 id="team-h" className="mt-2.5 text-4xl font-bold md:text-5xl">The people building Senda.</h2>
-            <ul className="mt-11 grid gap-4 md:grid-cols-3">
-              {TEAM.map((m) => (
-                <li key={m.name} className={`${CARD} flex items-center gap-4 p-6`}>
-                  <span className={`grid size-[60px] shrink-0 place-items-center rounded-full font-display text-xl font-bold text-white ${m.tone}`} aria-hidden>{m.initials}</span>
-                  <div className="min-w-0">
-                    <h3 className="font-sans text-[1.1rem] font-bold tracking-normal">{m.name}</h3>
-                    <p className="text-slate">{m.role}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="grid gap-10 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,2fr)] lg:items-center lg:gap-14">
+              <div>
+                <p className={EYEBROW}>Team</p>
+                <h2 id="team-h" className="mt-2.5 text-4xl font-bold md:text-5xl">The people building Senda.</h2>
+                <p className="mt-3 text-lg text-slate">Three people, one product.</p>
+              </div>
+              {/* Portrait cards with each person's initials as the artwork. The middle one sits a little lower. */}
+              <ul className="grid gap-4 sm:grid-cols-3 sm:pb-8 lg:gap-5">
+                {TEAM.map((m) => (
+                  <li key={m.name} className={`team-card group grid grid-cols-[7.5rem_minmax(0,1fr)] overflow-hidden rounded-[1.75rem] bg-white card-lift sm:block sm:even:translate-y-8`}>
+                    <div aria-hidden className={`team-art ${m.art} relative grid min-h-[7.5rem] place-items-center overflow-hidden sm:aspect-[5/4] xl:aspect-[4/3]`}>
+                      <span className="team-dots" />
+                      <span className="team-initials relative font-display font-bold leading-none tracking-[-0.06em]">{m.initials}</span>
+                    </div>
+                    <div className="self-center p-5 sm:p-6">
+                      <h3 className="text-[1.3rem] font-bold leading-tight md:text-2xl">{m.name}</h3>
+                      <p className="mt-3 flex flex-wrap gap-1.5">
+                        {m.roles.map((r) => <span key={r} className="rounded-full bg-cloud px-3 py-1 text-[13px] font-bold text-ink ring-1 ring-line">{r}</span>)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
 
           {latestArticle && (

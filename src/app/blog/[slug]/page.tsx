@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const WRAP = "mx-auto w-full max-w-[1440px] px-5 md:px-10 xl:px-14";
+const WRAP = "mx-auto w-full max-w-[1760px] px-5 md:px-8 2xl:px-12";
 const COLUMN = "mx-auto w-full max-w-[46rem]";
 
 function Share({ url, title }: { url: string; title: string }) {
