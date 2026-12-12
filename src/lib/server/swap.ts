@@ -61,6 +61,14 @@ export async function assertCanSwap(address: string, q: Pick<SwapQuote, "from" |
   }
 }
 
+/**
+ * The amounts of a quote as plain numbers ("2390.2871", never "2,390.2871"),
+ * for the swap form and for the saved record. The form adds the separators.
+ */
+export function quoteAmounts(q: { send: bigint; receive: bigint; minReceive: bigint }): { send: string; receive: string; minReceive: string } {
+  return { send: fromStroops(q.send), receive: fromStroops(q.receive), minReceive: fromStroops(q.minReceive) };
+}
+
 export type MarketCheck = { rate: string; gapPercent: number; warn: boolean; source: string };
 
 /**

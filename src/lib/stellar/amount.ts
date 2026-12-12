@@ -41,7 +41,8 @@ export function splitFee(stroops: bigint, bps: number): { net: bigint; fee: bigi
 }
 
 export function formatAmount(value: string | number | bigint, maxDecimals = 2): string {
-  const s = typeof value === "bigint" ? fromStroops(value) : String(value);
+  // Text that already has thousands separators ("2,390.5") is accepted, so formatting twice is harmless.
+  const s = typeof value === "bigint" ? fromStroops(value) : String(value).replace(/,/g, "");
   const [w, f = ""] = s.split(".");
   const wholeFmt = BigInt(w.replace("-", "") || "0").toLocaleString("en-US");
   const frac = f.slice(0, maxDecimals).replace(/0+$/, "");

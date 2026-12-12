@@ -2,8 +2,7 @@ import { NextRequest } from "next/server";
 import { requireUser } from "@/lib/server/auth";
 import { DESK_NAME, deskOffer } from "@/lib/server/desk";
 import { bad, ok, rateLimit, route } from "@/lib/server/http";
-import { marketCheck, parseSend, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
-import { formatAmount } from "@/lib/stellar/amount";
+import { marketCheck, parseSend, quoteAmounts, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
 
 /**
  * Live price for swapping XLM and USDC. Read-only: nothing is prepared or moved.
@@ -24,7 +23,7 @@ export const GET = route(async (req: NextRequest) => {
     return ok({
       mode: "pool" as const,
       from: d.from, to: d.to,
-      send: formatAmount(d.send, 7), receive: formatAmount(d.receive, 7), minReceive: formatAmount(d.receive, 7),
+      ...quoteAmounts({ send: d.send, receive: d.receive, minReceive: d.receive }),
       rate: d.rate, slippagePercent: 0,
       market: { rate: d.rate, gapPercent: 0, warn: false, source: d.source },
       pool: { name: DESK_NAME, dailyLimitUsd: d.userDailyUsd, leftUsd: Math.floor(d.leftUsd * 100) / 100 },
@@ -34,7 +33,7 @@ export const GET = route(async (req: NextRequest) => {
   return ok({
     mode: "exchange" as const,
     from: q.from, to: q.to,
-    send: formatAmount(q.send, 7), receive: formatAmount(q.receive, 7), minReceive: formatAmount(q.minReceive, 7),
+    ...quoteAmounts(q),
     rate: q.rate, slippagePercent: SWAP_SLIPPAGE_BPS / 100,
     // Live market price for the same pair, to show how good this price is.
     market: await marketCheck(q),

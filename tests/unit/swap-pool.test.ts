@@ -75,6 +75,23 @@ describe("test swap pool: price", () => {
   });
 });
 
+describe("swap quotes sent to the form", () => {
+  it("are plain numbers, also at a thousand and above", async () => {
+    const { quoteAmounts } = await import("@/lib/server/swap");
+    const { formatAmount } = await import("@/lib/stellar/amount");
+    // 1,000 XLM on the test exchange once quoted 2,390 USDC, and the form failed on the comma.
+    const a = quoteAmounts({ send: 10_000_000_000n, receive: 23_902_871_485n, minReceive: 23_663_842_770n });
+    expect(a).toEqual({ send: "1000", receive: "2390.2871485", minReceive: "2366.384277" });
+    for (const v of Object.values(a)) {
+      expect(v).toMatch(/^\d+(\.\d+)?$/);
+      expect(Number(v)).toBeGreaterThan(0);
+      expect(() => formatAmount(v, 4)).not.toThrow();
+    }
+    expect(formatAmount(a.receive, 4)).toBe("2,390.2871");
+    expect(quoteAmounts({ send: 12_345_678_900_000_000n, receive: 1n, minReceive: 1n })).toEqual({ send: "1234567890", receive: "0.0000001", minReceive: "0.0000001" });
+  });
+});
+
 describe("test swap pool: what its key may sign", () => {
   const read = async (x: string, u = user.publicKey(), now?: number) => (await import("@/lib/server/desk")).readDeskTx(x, u, pool.publicKey(), N, now);
 

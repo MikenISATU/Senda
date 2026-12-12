@@ -4,7 +4,7 @@ import { requireUser, requireWallet } from "@/lib/server/auth";
 import { DESK_NAME, deskAddress, deskOffer } from "@/lib/server/desk";
 import { bad, body, ok, rateLimit, route } from "@/lib/server/http";
 import { createIntent } from "@/lib/server/intents";
-import { assertCanSwap, marketCheck, marketLine, parseSend, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
+import { assertCanSwap, marketCheck, marketLine, parseSend, quoteAmounts, quoteSwap, SWAP_SLIPPAGE_BPS } from "@/lib/server/swap";
 import { formatAmount } from "@/lib/stellar/amount";
 import { asset } from "@/lib/stellar/network";
 import { buildDeskSwapTx, buildSwapTx } from "@/lib/stellar/tx";
@@ -45,7 +45,7 @@ export const POST = route(async (req: NextRequest) => {
         idempotencyKey: b.idempotencyKey,
         payload: {
           swap: true, desk: true, from: d.from, to: d.to,
-          send: formatAmount(d.send, 7), receive: formatAmount(d.receive, 7), minReceive: formatAmount(d.receive, 7),
+          ...quoteAmounts({ send: d.send, receive: d.receive, minReceive: d.receive }),
           rate: d.rate, priceSource: d.source, usdValue: d.usd.toFixed(7),
         },
         summary: {
@@ -75,7 +75,7 @@ export const POST = route(async (req: NextRequest) => {
       provider: "stellar",
       tx,
       idempotencyKey: b.idempotencyKey,
-      payload: { swap: true, from: q.from, to: q.to, send: formatAmount(q.send, 7), receive: formatAmount(q.receive, 7), minReceive: formatAmount(q.minReceive, 7) },
+      payload: { swap: true, from: q.from, to: q.to, ...quoteAmounts(q) },
       summary: {
         title: `Swap ${formatAmount(q.send, 7)} ${q.from} for ${q.to}`,
         lines: [

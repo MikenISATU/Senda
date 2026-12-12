@@ -28,6 +28,10 @@ describe("amount", () => {
   });
   it("formats", () => {
     expect(formatAmount("1234567.891", 2)).toBe("1,234,567.89");
+    // Formatting something already formatted must not fail (a swap quote of 2,390 USDC once broke the swap form).
+    expect(formatAmount("2,390.2871485", 4)).toBe("2,390.2871");
+    expect(formatAmount(formatAmount(23_902_871_485n, 7), 4)).toBe("2,390.2871");
+    expect(formatAmount("1,234,567", 2)).toBe("1,234,567");
     expect(formatAmount(10_000_000n)).toBe("1");
   });
   it("removes padding zeros from amounts in a sentence", () => {
