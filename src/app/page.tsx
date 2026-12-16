@@ -5,6 +5,7 @@ import { siFacebook, siX } from "simple-icons";
 import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
 import { AboutScene } from "@/components/landing/AboutScene";
+import { HeroCards } from "@/components/landing/HeroCards";
 import { LatestFeature } from "@/components/landing/LatestFeature";
 import { Partners } from "@/components/landing/Partners";
 import { VideoShowcase } from "@/components/landing/VideoShowcase";
@@ -131,15 +132,15 @@ export default function Landing() {
               <a href="#how" className="btn-outline h-[3.4rem] px-7 text-[17px]">How it works</a>
             </div>
 
-            {/* A picture of the product: three example screens. Decorative, so hidden from screen readers. */}
-            <div aria-hidden className="fan mt-12 flex items-start justify-center pb-10 text-left text-sm md:mt-16">
-              <div className={`${CARD} fan-l bob mt-12 hidden w-[300px] shrink-0 p-[18px] [animation-delay:-2s] lg:block`}>
+            {/* Three example screens. Fanned out on a wide screen; on a phone or tablet they take turns, one at a time. */}
+            <HeroCards names={["a chat payment", "the wallet", "a job paid by milestone"]}>
+              <div className={`${CARD} fan-l bob w-full shrink-0 p-[18px] [animation-delay:-2s] lg:mt-12 lg:w-[300px]`}>
                 <p className="font-bold text-slate">Chat with @maria</p>
                 <p className="mt-3"><span className="inline-block max-w-[85%] rounded-[18px] bg-cloud px-3.5 py-2 ring-1 ring-line">Lunch was great! Can you send my half?</span></p>
                 <p className="mt-2 text-right"><span className="grad inline-block rounded-[18px] px-3.5 py-2 font-semibold">Sent you $12.50</span></p>
                 <p className="mt-2"><span className="inline-block rounded-[18px] bg-cloud px-3.5 py-2 ring-1 ring-line">Got it. Salamat!</span></p>
               </div>
-              <div className={`${CARD} fan-c bob relative z-10 w-full max-w-[330px] shrink-0 p-[18px]`}>
+              <div className={`${CARD} fan-c bob relative z-10 w-full shrink-0 p-[18px] lg:max-w-[330px]`}>
                 <p className="flex items-center justify-between"><span className="font-bold text-slate">Total balance</span><span className="rounded-full bg-mint-soft px-2.5 py-0.5 text-xs font-bold text-mint-deep">Live price</span></p>
                 <p className="tabular mt-1.5 font-display text-[38px] font-bold leading-tight tracking-tight">$152.40</p>
                 <p className="mt-3.5 flex justify-between border-t border-line py-2.5"><span>To @maria</span><b className="tabular">$12.50</b></p>
@@ -147,7 +148,7 @@ export default function Landing() {
                 <p className="flex items-center gap-2 border-t border-line py-2.5 font-bold text-mint-deep"><span className="size-2 rounded-full bg-mint" />Arrived in 5 seconds</p>
                 <p className="grad mt-1.5 flex h-11 items-center justify-center rounded-full font-bold">Send</p>
               </div>
-              <div className={`${CARD} fan-r bob mt-12 hidden w-[300px] shrink-0 p-[18px] [animation-delay:-3.5s] lg:block`}>
+              <div className={`${CARD} fan-r bob w-full shrink-0 p-[18px] [animation-delay:-3.5s] lg:mt-12 lg:w-[300px]`}>
                 <p className="flex items-center justify-between"><b>Logo for a bakery</b><span className="rounded-full bg-cobalt-soft px-2.5 py-0.5 text-xs font-bold text-cobalt-deep">Job</span></p>
                 {[["Sketches", "$50", true], ["Final logo", "$200", true], ["Brand guide", "$50", false]].map(([t, a, done], i) => (
                   <p key={String(t)} className={`flex items-center gap-2.5 border-t border-line py-2.5 ${i === 0 ? "mt-3" : ""}`}>
@@ -157,7 +158,7 @@ export default function Landing() {
                 ))}
                 <p className="mt-2.5 text-[13px] text-slate">$250 of $300 paid</p>
               </div>
-            </div>
+            </HeroCards>
           </section>
 
           <section id="about" aria-labelledby="about-h" className={`${WRAP} scroll-mt-24 py-16 md:py-24`}>

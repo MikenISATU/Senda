@@ -64,6 +64,48 @@ test("the hero sentence is one line on desktop and wraps on smaller screens", as
   expect(inside).toBe(true);
 });
 
+test("hero example cards: three side by side on desktop, one at a time that moves on by itself on smaller screens", async ({ page }) => {
+  await page.goto("/");
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  const shown = () => page.locator(".fan-slot").evaluateAll((els) => els.filter((el) => { const r = el.firstElementChild!.getBoundingClientRect(); return getComputedStyle(el.firstElementChild!).visibility !== "hidden" && r.width > 0 && Number(getComputedStyle(el).opacity || 1) === 1; }).map((el) => (el as HTMLElement).innerText.split("\n")[0]));
+  const dots = page.getByRole("group", { name: "Example screens" });
+  if (desktop) {
+    expect(await shown()).toEqual(["Chat with @maria", "Total balance", "Logo for a bakery"]);
+    await expect(dots).toBeHidden();
+    return;
+  }
+  // One card, starting with the wallet, the same height whichever card is showing.
+  expect(await shown()).toEqual(["Total balance"]);
+  await page.locator(".fan").scrollIntoViewIfNeeded();
+  const height = (await page.locator(".fan").boundingBox())!.height;
+  // It moves on by itself, in order.
+  await expect.poll(shown, { timeout: 9000 }).toEqual(["Chat with @maria"]);
+  await expect.poll(shown, { timeout: 9000 }).toEqual(["Logo for a bakery"]);
+  expect((await page.locator(".fan").boundingBox())!.height).toBe(height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Choosing a card shows it and stops the movement.
+  const first = dots.getByRole("button", { name: /Show example 1 of 3: the wallet/ });
+  expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await first.click();
+  await expect.poll(shown).toEqual(["Total balance"]);
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(5500);
+  expect(await shown()).toEqual(["Total balance"]);
+});
+
+test("hero example cards stay still for people who asked for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  test.skip((page.viewportSize()?.width ?? 0) >= 1024, "the cards only take turns on smaller screens");
+  await page.locator(".fan").scrollIntoViewIfNeeded();
+  const active = () => page.locator('.fan-slot[data-pos="active"]').innerText().then((t) => t.split("\n")[0]);
+  await page.waitForTimeout(5500);
+  expect(await active()).toBe("Total balance");
+  // The dots still work.
+  await page.getByRole("button", { name: /Show example 3 of 3/ }).click();
+  expect(await active()).toBe("Logo for a bakery");
+});
+
 test("the footer has Senda's email, and it opens a new Gmail message to that address", async ({ page }) => {
   await page.goto("/");
   const mail = page.locator("footer").getByRole("link", { name: /Email sendastellar@gmail\.com/ });

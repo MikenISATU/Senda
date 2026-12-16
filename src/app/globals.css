@@ -173,7 +173,20 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .fan-r { transform: rotateY(-22deg) rotateZ(3deg) translateX(-6px) translateZ(-60px); }
 .tilt { perspective: 1400px; }
 .tilt > * { transform: rotateY(-14deg) rotateX(5deg); }
-@media (max-width: 1023px) { .fan-c, .tilt > * { transform: none; } }
+@media (max-width: 1023px) { .fan-l, .fan-c, .fan-r, .tilt > * { transform: none; } }
+/* Each hero card sits in a slot. On a wide screen the slot does nothing (the cards fan out as above).
+   On a narrower screen the slots are stacked in one spot and one shows at a time: the next card
+   slides in from the right while the current one leaves to the left (see HeroCards.tsx). */
+.fan-slot { display: contents; }
+@media (max-width: 1023px) {
+  .fan-slot {
+    display: block; grid-area: 1 / 1; width: 100%; max-width: 330px;
+    opacity: 0; transform: translateX(36px) scale(0.96); pointer-events: none;
+    transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.45s ease;
+  }
+  .fan-slot[data-pos="before"] { transform: translateX(-36px) scale(0.96); }
+  .fan-slot[data-pos="active"] { opacity: 1; transform: none; pointer-events: auto; }
+}
 .bob { animation: senda-bob 5s ease-in-out infinite alternate; }
 @keyframes senda-bob { from { translate: 0 -7px; } to { translate: 0 7px; } }
 
