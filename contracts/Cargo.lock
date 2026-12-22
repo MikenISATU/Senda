@@ -437,6 +437,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "creator-pay"
+version = "0.1.0"
+dependencies = [
+ "fee-splitter",
+ "proptest",
+ "senda-shared",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "crypto-bigint"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -950,6 +960,15 @@ dependencies = [
  "ff",
  "rand_core 0.6.4",
  "subtle",
+]
+
+[[package]]
+name = "handle-registry"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "senda-shared",
+ "soroban-sdk",
 ]
 
 [[package]]

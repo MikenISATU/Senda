@@ -1,0 +1,18 @@
+[package]
+name = "creator-pay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+senda-shared = { path = "../shared" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+proptest = { workspace = true }
+# The real fee splitter, so the tests pay through the same code that is live.
+fee-splitter = { path = "../fee_splitter" }

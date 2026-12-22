@@ -2,6 +2,8 @@
 
 **Send money. Share moments.**
 
+[![Contracts](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml/badge.svg?branch=main)](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml)
+
 Senda is a social wallet. You sign in with your email, follow people, post, and pay: send or request money by username, tip a post, sell a paid post, or hire someone with the payment held safely until the work is approved.
 
 It runs on the Stellar test network today. Balances are free test money with no real value.
@@ -179,6 +181,29 @@ Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`
 - In a dispute, a mediator can only split the money between the client and the freelancer. Nobody at Senda can send it anywhere else.
 - Pausing only stops new jobs. Money already locked can always be released, refunded or settled.
 
+### `creator_pay` (paid posts shared between co-creators)
+
+`CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C)
+
+- `list_post(creator, salt, token, price, splits)` puts a post up for sale and says how the price is shared: 1 to 5 people, shares totalling 100%. The price and the shares are fixed once listed.
+- `purchase(buyer, post_id)` charges the buyer the price once. Each co-creator is paid their share through `fee_splitter.pay`, so the fee rate and the 80/20 fee split are the same as for every other payment. Everyone is paid in one transaction, or nobody is.
+- `has_access(post_id, user)` is true for the creator, the co-creators and anyone who bought the post.
+- Rules it enforces: exactly the price leaves the buyer, nobody pays twice, creators cannot buy their own post, and the contract never holds money.
+- The admin can hand over the admin role and upgrade after 7 days. The admin cannot change a post, a price, a split, a payment or anyone's access.
+
+### `handle_registry` (usernames on Stellar)
+
+`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ)
+
+- `claim(owner, handle)` takes a free handle. Handles follow the same rule as Senda usernames: 3 to 20 characters of `a-z`, `0-9` and `_`. One handle per account.
+- `resolve(handle)` returns the address to pay.
+- `update(handle, new_target)` points the handle at a different address. Only the owner can.
+- `transfer(handle, new_owner)` needs both the owner's and the new owner's signature, and the handle then pays the new owner.
+- `release(handle)` gives a handle up. Nobody can claim it for 30 days, so a payment to a name someone just gave up does not reach a stranger.
+- The admin can reserve names nobody owns (`senda`, `admin`, `support` and so on) and cannot take, move or re-point a handle someone owns. Upgrades wait 7 days.
+
+Both are deployed and tested on testnet. The app does not call them yet: paid posts in the app still pay a single creator through `fee_splitter`, and usernames still live in the database.
+
 ### `usdc_earn_vault` (savings, not live)
 
 `CCHVH2MXKFSKC5WCWMGL3GGMPKA37UZTCJTUSLQMJDOKDFD6AOXURV67` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CCHVH2MXKFSKC5WCWMGL3GGMPKA37UZTCJTUSLQMJDOKDFD6AOXURV67)
@@ -187,7 +212,9 @@ An experimental savings vault. It is deployed on testnet but switched off in the
 
 ### Tests
 
-45 contract tests, including property tests that check money is never created or lost: `fee_splitter` 13, `job_escrow` 23, `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
+80 contract tests, including property tests that check money is never created or lost: `creator_pay` 17, `handle_registry` 18, `fee_splitter` 13, `job_escrow` 23, `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
+
+Every push that touches the contracts runs them on GitHub Actions ([Contracts workflow](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml)). The same workflow rebuilds each contract and fails if the result is not byte for byte the code deployed on testnet, so the addresses above always match this repository.
 
 `pnpm test:live` runs every payment and job step on testnet using the same server code the app uses: send, tip, buying a Premium post, and a job that is funded, delivered, revised, approved, refunded, cancelled, settled by agreement and ruled on by the mediator, in both XLM and USDC. It also reads live prices from Reflector, swaps both ways with a throw-away test swap pool at the market price, reads the money a wallet or contract holds straight from the token contracts and, with a Trustless Work API key, runs a whole milestone job. A recorded run from 14 November is in [`ops/deployer/manifests/live-check-2026-11-14.txt`](ops/deployer/manifests/live-check-2026-11-14.txt).
 
@@ -296,6 +323,10 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | 2026-11-14 | `fee_splitter` code uploaded | `2788c098801f0d4f1ed73bef36890d92da9292cb860750510c3d15230934f21d` |
 | 2026-11-14 | `fee_splitter` deployed (treasury 80%, community 20%) | `175a90c69a595f9658802f73439d5022a862f0d95f5abd3275f1f55cc6aa2d16` |
 | 2026-11-14 | `job_escrow` fees pointed at `fee_splitter` | `4fabc0b53358061033d8288f139f4b8a00162d186242fd16f0f3045f7ff247a0` |
+| 2026-12-22 | `creator_pay` code uploaded | `1d7580c165baa6a3367db22adf21dd7ee5e7d42494a9002066a0717c6edcc5d8` |
+| 2026-12-22 | `creator_pay` deployed (fees through `fee_splitter`) | `aa5c5de00b0bcb2668fda547d7f385041f78b150dfc10c2403896b9f20b2563d` |
+| 2026-12-22 | `handle_registry` code uploaded | `3864ff7f818b3355bb45cd34826d7173db52f19818b56193b8b083570bed6860` |
+| 2026-12-22 | `handle_registry` deployed | `bb1bb79cedb957e0fdc0e10d4221de82152948f009ad89f0ecddfff303440c3c` |
 
 **Wallet setup**
 
@@ -315,6 +346,10 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | Tip of 10 XLM through `fee_splitter` | Creator 9.75, treasury 0.20, community 0.05 | `cf5339896d6eeff49eb3b670fc38dace39b2446964fe1e0ae6b4250688ff79d5` |
 | Send of 0.10 USDC through `fee_splitter` | Recipient 0.0995, treasury 0.0004, community 0.0001 | `06594311f06459b07cd53292ee06c429530565fb506c073bb723f49bfbc43327` |
 | `distribute` of 1 XLM, called by an unrelated wallet | Treasury 0.80, community 0.20 | `6d049b23d01647c2d660e5552604b1da5decc4c7e4335eaf6b211684582d52c9` |
+| `creator_pay`: a 10 XLM post listed, shared 50 / 30 / 20 | Listed | `0c6d73be98097aa5d8d52d07a656288bdc99b18dc8228df09a2a38cbd729e142` |
+| `creator_pay`: split purchase of that post | Co-creators 4.875, 2.925 and 1.95; treasury 0.20, community 0.05; buyer has access | `033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba` |
+| `creator_pay`: purchase of a post shared between 5 people (the most allowed) | Paid in one transaction | `d0deeb49e343b546132f9f9a6db56e8f149ed45be981bfcc9b1514f06432c968` |
+| `handle_registry`: claim of the handle `senda_demo` | Resolves to its owner; a second claim is refused | `18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a` |
 
 The machine-readable records, including code hashes, are in [`ops/deployer/manifests/`](ops/deployer/manifests/).
 
@@ -362,7 +397,7 @@ public/video     the Senda film for the homepage. It is only downloaded when a v
 public/partners  optional: drop an official partner logo here as <name>.svg (privy, reflector,
                  trustless-work, web3-iloilo ...) and the landing page shows it instead of the name
 supabase/        database tables, functions and access rules
-contracts/       fee_splitter, job_escrow, usdc_earn_vault
+contracts/       fee_splitter, job_escrow, creator_pay, handle_registry, usdc_earn_vault
 ops/deployer/    deploy and verify scripts, deployment records
 tests/, e2e/     app, database and browser tests
 ```
@@ -380,6 +415,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Done | Reactions on posts and chats, a live notification count, live prices with back-up sources, new landing page and sign-up steps |
 | Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages (the articles are switched off for now) |
 | Done | Test-network swaps at the live market price with daily limits, typing dots and "seen" checks in chat, held job money read from Stellar |
+| Done | Contracts for paid posts shared between co-creators and for usernames on Stellar, deployed on testnet (not used by the app yet); contract tests run on every push |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |
