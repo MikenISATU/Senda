@@ -9,11 +9,16 @@ import { CookieNotice, CookieSettingsButton } from "@/components/landing/CookieN
 import { HeroCards } from "@/components/landing/HeroCards";
 import { LatestFeature } from "@/components/landing/LatestFeature";
 import { Partners } from "@/components/landing/Partners";
+import { Traction } from "@/components/landing/Traction";
 import { VideoShowcase } from "@/components/landing/VideoShowcase";
 import { latestArticle } from "@/content/blog";
+import { getTraction } from "@/lib/server/stats";
 import { CONTACT_EMAIL, EMAIL_COMPOSE_URL, FACEBOOK_URL, GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL, X_URL } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// The page is rebuilt at most every ten minutes, so the numbers in "Senda so far" stay current.
+export const revalidate = 600;
 
 const WRAP = "mx-auto w-full max-w-[1760px] px-5 md:px-8 2xl:px-12";
 
@@ -91,7 +96,9 @@ function Ticker({ hidden }: { hidden?: boolean }) {
   );
 }
 
-export default function Landing() {
+export default async function Landing() {
+  // Real counts, or null when they cannot be read. With null the section is left out.
+  const traction = await getTraction();
   return (
     <div className="relative bg-cloud text-ink">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
@@ -194,6 +201,8 @@ export default function Landing() {
             </div>
             <div className="mt-8"><VideoShowcase src="/video/senda-film-720.mp4" duration="1:00" title="the Senda film, one minute" /></div>
           </section>
+
+          {traction && <div className="mb-16 md:mb-24"><Traction counts={traction} /></div>}
 
           <section id="how" aria-labelledby="how-h" className={`${WRAP} scroll-mt-24 pb-16 md:pb-24`}>
             <p className={EYEBROW}>How it works</p>

@@ -301,6 +301,28 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
    Every pop-up (confirm, ask, error, payment review) is the same centred card. */
 .senda-dialog[open] { animation: senda-pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .senda-dialog[open]::backdrop { animation: senda-fade 0.18s ease-out; }
+/* "Senda so far": a phone that floats at an angle, its feed scrolling, and lines that light up in turn. */
+.traction-stage { perspective: 1500px; }
+.traction-phone {
+  transform: rotateY(-20deg) rotateX(7deg) rotateZ(1.5deg);
+  box-shadow: 10px 6px 0 0 #1B2A44, 13px 8px 0 0 #2B3D63, 60px 70px 90px rgba(0, 0, 0, 0.55), 0 0 120px rgba(65, 105, 245, 0.25);
+  animation: traction-float 6s ease-in-out infinite alternate;
+}
+.traction-roll { animation: traction-feed 16s ease-in-out infinite alternate; }
+.traction-line { transition: color 0.6s ease; }
+.traction-badge { animation: senda-pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+@keyframes traction-float {
+  from { transform: rotateY(-24deg) rotateX(9deg) rotateZ(2deg) translateY(-8px); }
+  to { transform: rotateY(-17deg) rotateX(6deg) rotateZ(1deg) translateY(10px); }
+}
+/* From the first post to the last: the list moves up by its own height, less the height of the screen. */
+@keyframes traction-feed { 0%, 8% { transform: translateY(0); } 92%, 100% { transform: translateY(calc(-100% + 512px)); } }
+@media (min-width: 640px) { @keyframes traction-feed { 0%, 8% { transform: translateY(0); } 92%, 100% { transform: translateY(calc(-100% + 592px)); } } }
+@media (prefers-reduced-motion: reduce) {
+  .traction-phone, .traction-roll, .traction-badge { animation: none; }
+  .traction-line { transition: none; }
+}
+
 /* The cookie card rises into its corner once. */
 .cookie-card { animation: senda-rise-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes senda-rise-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }

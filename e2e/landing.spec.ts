@@ -246,3 +246,22 @@ test("API rejects unauthenticated money operations", async ({ request }) => {
   const cron = await request.get("/api/cron/reconcile");
   expect([401, 503]).toContain(cron.status());
 });
+
+test("Senda so far: shown only with real counts, as four plain lines, and never wider than the screen", async ({ page }) => {
+  await page.goto("/");
+  const section = page.locator("#numbers");
+  if ((await section.count()) === 0) {
+    // No counts could be read here (no database): the section must be left out entirely, with no zeros or samples.
+    await expect(page.getByText(/\busers\.$/)).toHaveCount(0);
+    return;
+  }
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.getByRole("heading", { level: 2, name: "Senda so far" })).toBeAttached();
+  const lines = await section.locator("li .sr-only").allTextContents();
+  expect(lines).toHaveLength(4);
+  const shapes = [/^[\d,]+ users?\.$/, /^[\d,]+ payments?\.$/, /^[\d,]+ tips?\.$/, /^[\d,]+ jobs? paid\.$/];
+  lines.forEach((line, i) => expect(line).toMatch(shapes[i]));
+  expect(Number(lines[0].split(" ")[0].replace(/,/g, ""))).toBeGreaterThan(0);
+  await expect(section.locator("[aria-hidden] a, [aria-hidden] button")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
