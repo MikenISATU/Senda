@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+// These tests are about the page itself. The cookie card has its own tests in privacy-cookies.spec.ts,
+// so here the visitor has already made a choice and the card stays away.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem("senda-cookies", "needed"); } catch { /* no storage on this page */ } });
+});
+
 test("landing renders, has no horizontal overflow, and exposes the CTA", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

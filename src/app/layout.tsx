@@ -5,7 +5,7 @@ import "./globals.css";
 import { RouteProgress } from "@/components/ui/RouteProgress";
 import { THEME_INIT_SCRIPT } from "@/lib/client/theme";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL, X_HANDLE } from "@/lib/site";
-import { Analytics } from "@vercel/analytics/next";
+import { ConsentAnalytics } from "@/components/ConsentAnalytics";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <RouteProgress />
         {children}
-        <Analytics />
+        <ConsentAnalytics />
       </body>
     </html>
   );

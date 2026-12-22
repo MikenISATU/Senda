@@ -5,6 +5,7 @@ import { siFacebook, siX } from "simple-icons";
 import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
 import { AboutScene } from "@/components/landing/AboutScene";
+import { CookieNotice, CookieSettingsButton } from "@/components/landing/CookieNotice";
 import { HeroCards } from "@/components/landing/HeroCards";
 import { LatestFeature } from "@/components/landing/LatestFeature";
 import { Partners } from "@/components/landing/Partners";
@@ -303,7 +304,13 @@ export default function Landing() {
 
         <footer className="border-t border-line bg-cloud/70">
           <div className={`${WRAP} flex flex-col gap-4 py-7 text-sm text-slate md:flex-row md:items-center md:justify-between`}>
-            <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
+            <div className="flex flex-col gap-1">
+              <p className="flex items-center gap-2"><Logo size={20} /> © {new Date().getFullYear()} Senda. Built on Stellar. Testnet preview.</p>
+              <nav aria-label="Privacy" className="flex flex-wrap items-center gap-x-5">
+                <Link href="/privacy" className="tap inline-flex items-center font-semibold text-ink underline underline-offset-4 hover:text-cobalt-deep">Privacy</Link>
+                <CookieSettingsButton className="tap inline-flex items-center font-semibold text-ink underline underline-offset-4 hover:text-cobalt-deep" />
+              </nav>
+            </div>
             <ul aria-label="Contact Senda" className="flex flex-wrap items-center gap-2">
               <li>
                 {/* Opens a new message to Senda in Gmail, with the address filled in. */}
@@ -323,6 +330,7 @@ export default function Landing() {
           </div>
         </footer>
       </div>
+      <CookieNotice />
     </div>
   );
 }
