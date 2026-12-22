@@ -76,12 +76,13 @@ test("hero example cards: three side by side on desktop, one at a time that move
   const shown = () => page.locator(".fan-slot").evaluateAll((els) => els.filter((el) => { const r = el.firstElementChild!.getBoundingClientRect(); return getComputedStyle(el.firstElementChild!).visibility !== "hidden" && r.width > 0 && Number(getComputedStyle(el).opacity || 1) === 1; }).map((el) => (el as HTMLElement).innerText.split("\n")[0]));
   const dots = page.getByRole("group", { name: "Example screens" });
   if (desktop) {
-    expect(await shown()).toEqual(["Chat with @maria", "Total balance", "Logo for a bakery"]);
+    // The cards take a moment to lay out after the page loads, so look until they are all there.
+    await expect.poll(shown).toEqual(["Chat with @maria", "Total balance", "Logo for a bakery"]);
     await expect(dots).toBeHidden();
     return;
   }
   // One card, starting with the wallet, the same height whichever card is showing.
-  expect(await shown()).toEqual(["Total balance"]);
+  await expect.poll(shown).toEqual(["Total balance"]);
   await page.locator(".fan").scrollIntoViewIfNeeded();
   const height = (await page.locator(".fan").boundingBox())!.height;
   // It moves on by itself, in order.

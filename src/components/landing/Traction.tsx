@@ -29,6 +29,8 @@ const TAB_ICONS = [
  */
 export function Traction({ counts }: { counts: TractionCounts }) {
   const lines = tractionLines(counts);
+  // The longest line decides the letter size, so the four lines fill the space beside the phone on any screen.
+  const longest = Math.max(...lines.map((l) => `${fmt(l.value)} ${l.word}`.length));
   const root = useRef<HTMLElement>(null);
   // 1 = the final numbers. Until the section is seen the page already holds them, for search and no-script readers.
   const [progress, setProgress] = useState(1);
@@ -82,13 +84,13 @@ export function Traction({ counts }: { counts: TractionCounts }) {
   return (
     <section ref={root} id="numbers" aria-labelledby="numbers-h" className="scroll-mt-20 overflow-hidden bg-ink text-white">
       <div className="mx-auto flex w-full max-w-[1760px] flex-col items-center gap-12 px-5 py-16 md:px-8 md:py-24 lg:flex-row lg:gap-10 2xl:px-12">
-        <div className="w-full min-w-0 lg:flex-1">
+        <div className="traction-text w-full min-w-0 lg:flex-1">
           <h2 id="numbers-h" className="sr-only">Senda so far</h2>
-          <ul className="font-display text-[clamp(1.9rem,9.6vw,5rem)] font-bold lg:text-[clamp(3rem,5.6vw,6rem)] leading-[1.05] tracking-[-0.04em]">
+          <ul className="traction-lines font-display font-bold leading-[1.05] tracking-[-0.04em]" style={{ "--chars": longest } as React.CSSProperties}>
             {lines.map((line, i) => {
               const on = lit === null || lit === i;
               return (
-                <li key={line.key} className={`traction-line ${on ? "text-white" : "text-[#5F6F8F]"}`}>
+                <li key={line.key} className={`traction-line whitespace-nowrap ${on ? "text-white" : "text-[#5F6F8F]"}`}>
                   <span className="sr-only">{fmt(line.value)} {line.word}</span>
                   <span aria-hidden>
                     <span className={`traction-line tabular ${on ? line.tone : "text-[#5F6F8F]"}`}>{fmt(Math.round(line.value * progress))}</span> {line.word}

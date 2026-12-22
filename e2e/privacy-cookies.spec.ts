@@ -11,6 +11,8 @@ test("first visit: the cookie card shows, fits the screen, and a choice is remem
   await expect(card(page)).toBeVisible();
   expect(await stored(page)).toBeNull();
 
+  // Measure it once it has finished rising into place.
+  await card(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   // It sits inside the screen, leaves most of it free, and never causes sideways scroll.
   const view = page.viewportSize()!;
   const box = (await card(page).boundingBox())!;
