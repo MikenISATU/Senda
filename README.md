@@ -17,6 +17,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 - [Deployment record](#deployment-record)
 - [Run it yourself](#run-it-yourself)
 - [Project layout](#project-layout)
+- [Week 1 deliverable](#week-1-deliverable)
 - [Status and roadmap](#status-and-roadmap)
 - [Team](#team)
 - [Contact](#contact)
@@ -403,6 +404,21 @@ tests/, e2e/     app, database and browser tests
 ```
 
 Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Hosted on Vercel.
+
+## Week 1 deliverable
+
+`creator_pay` and `handle_registry`: contracts, tests and testnet deployment.
+
+| Expected output | Status | Proof |
+|---|---|---|
+| `creator_pay` contract: `list_post` with co-creator splits, `purchase`, `has_access`, fees through `fee_splitter` | ✅ Done | [`contracts/creator_pay`](contracts/creator_pay/src/lib.rs) |
+| `handle_registry` contract: `claim`, `resolve`, `transfer`, owner-only `update` | ✅ Done | [`contracts/handle_registry`](contracts/handle_registry/src/lib.rs) |
+| Both contracts deployed on testnet, with contract ids in the README | ✅ Done | `creator_pay` [`CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C`](https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C)<br/>`handle_registry` [`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ`](https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ) |
+| Tests passing in CI | ✅ Done | [Contracts workflow on GitHub Actions](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml): 80 contract tests, 35 of them for these two contracts, and a check that the code here is the code on testnet |
+| Testnet transaction for a split purchase | ✅ Done | [`033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba`](https://stellar.expert/explorer/testnet/tx/033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba): a 10 XLM post shared 50 / 30 / 20 |
+| Testnet transaction for a handle claim | ✅ Done | [`18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a`](https://stellar.expert/explorer/testnet/tx/18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a): the handle `senda_demo` |
+
+Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 
 ## Status and roadmap
 

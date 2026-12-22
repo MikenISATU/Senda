@@ -80,11 +80,12 @@ jobs:
             else
               echo "| Contract | Passed | Failed |"
               echo "|---|---|---|"
-              awk '
+              # cargo prints in colour here; remove the colour codes before reading the lines.
+              sed 's/\x1b\[[0-9;]*m//g' "$log" | awk '
                 /Running unittests/ { n = $0; sub(/.*deps\//, "", n); sub(/-[0-9a-f]+\).*/, "", n) }
                 /^test result:/ && n != "" { printf "| %s | %s | %s |\n", n, $4, $6; passed += $4; failed += $6; n = "" }
                 END { printf "| **Total** | **%d** | **%d** |\n", passed, failed }
-              ' "$log"
+              '
             fi
           } >> "$GITHUB_STEP_SUMMARY" || true
 
