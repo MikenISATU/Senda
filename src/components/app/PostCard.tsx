@@ -1,15 +1,15 @@
 "use client";
 
 import { useDialog } from "@/components/ui/Dialogs";
-import { BadgeCheck, Flag, Gem, Heart, MessageCircle, Repeat2, Trash2, Coins } from "lucide-react";
+import { BadgeCheck, Flag, Gem, MessageCircle, Repeat2, Trash2, Coins } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Amount, Avatar, timeAgo } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
 import type { Post, PreparedIntent } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
-import { DEFAULT_REACTION, emojiOf, labelOf, nextReaction, type ReactionKey } from "@/lib/reactions";
-import { ReactionPicker } from "./Reactions";
+import { DEFAULT_REACTION, nextReaction, type ReactionKey } from "@/lib/reactions";
+import { ReactionButton } from "./Reactions";
 import { TipModal } from "./TipModal";
 
 export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?: () => void; onRemoved?: () => void }) {
@@ -144,14 +144,8 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
         )}
 
         <div className="-ml-2.5 mt-2 flex flex-wrap items-center gap-y-1 text-slate">
-          <button onClick={() => react()} aria-pressed={shown.liked} aria-label={myReaction ? `Remove your reaction (${labelOf(myReaction)}). ${shown.like_count} reactions` : `Like. ${shown.like_count} reactions`} className={`tap inline-flex items-center gap-1.5 rounded-full pl-2.5 pr-1.5 hover:text-ink ${shown.liked ? "text-ink" : ""}`}>
-            {myReaction && myReaction !== DEFAULT_REACTION
-              ? <span aria-hidden className="grid size-[21px] place-items-center text-[19px] leading-none">{emojiOf(myReaction)}</span>
-              : <Heart size={21} className={shown.liked ? "text-danger" : ""} fill={shown.liked ? "currentColor" : "none"} aria-hidden />}
-            {others.length > 0 && <span aria-hidden className="flex -space-x-1 text-[15px] leading-none">{others.map((r) => <span key={r.reaction}>{emojiOf(r.reaction)}</span>)}</span>}
-            <span className="tabular text-sm">{shown.like_count}</span>
-          </button>
-          <ReactionPicker current={myReaction} onPick={react} label="Choose a reaction" size="sm" />
+          {/* One button: a tap gives a heart or takes your reaction back, holding it shows the other reactions. */}
+          <ReactionButton current={myReaction} count={shown.like_count} others={others.map((r) => r.reaction)} onTap={() => react()} onPick={react} />
           <Link href={`/p/${shown.id}`} aria-label="Comments" className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink">
             <MessageCircle size={21} aria-hidden /> <span className="tabular text-sm">{shown.comment_count}</span>
           </Link>

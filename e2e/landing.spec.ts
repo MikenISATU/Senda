@@ -319,3 +319,41 @@ test("header menu: links in the bar on a wide screen, behind a menu button on ph
   await expect(page.locator(blogShown ? "#latest" : "#team")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("article page: one share bar, one column, and it opens at the top", async ({ page }) => {
+  test.skip(!(await articlesShown(page)), "articles are hidden for now");
+  const width = page.viewportSize()!.width;
+
+  // From far down the homepage, the article still opens at its top.
+  const link = page.locator('#latest a[href^="/blog/"]').last();
+  await link.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  await link.click();
+  await expect(page).toHaveURL(/\/blog\/senda-stellar-instaward$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // Share and the way back appear once, above the article, not again below it.
+  for (const name of [/Share on X/, /Share on LinkedIn/, /Share on Facebook/]) await expect(page.getByRole("link", { name })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Copy link/ })).toHaveCount(1);
+  await expect(page.locator('main a[href="/#latest"]')).toHaveCount(1);
+
+  // Heading, cover, text and the closing note share one column. On a desktop it is a wide one.
+  const boxes = await page.evaluate(() => {
+    const box = (el: Element | null) => { const r = el!.getBoundingClientRect(); return { left: Math.round(r.left), width: Math.round(r.width) }; };
+    const article = document.querySelector("main article")!;
+    return { head: box(article.querySelector("h1")!.parentElement), cover: box(article.querySelector("figure")), text: box(article.querySelector(".article-prose")), about: box(article.querySelector("aside")) };
+  });
+  for (const part of [boxes.cover, boxes.text, boxes.about]) expect(part).toEqual(boxes.head);
+  if (width >= 1440) expect(boxes.text.width).toBeGreaterThanOrEqual(880);
+  expect(boxes.text.width).toBeLessThanOrEqual(width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Leaving with the browser's Back button and returning with Forward puts the reader back where they were.
+  await page.evaluate(() => scrollTo(0, 600));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$|#latest$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/blog\/senda-stellar-instaward$/);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(300);
+});

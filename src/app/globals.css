@@ -213,7 +213,7 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .cover-link:hover img { transform: scale(1.035); }
 
 /* Article text: one calm column. */
-.article-prose { display: grid; gap: 1.25em; font-size: clamp(1.05rem, 1.5vw, 1.2rem); line-height: 1.72; color: var(--color-ink-2); }
+.article-prose { display: grid; gap: 1.25em; font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.72; color: var(--color-ink-2); }
 .article-prose .article-big { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; letter-spacing: -0.02em; color: var(--color-ink); padding-block: 0.3em; }
 .article-prose .article-sign { margin-top: 0.6em; }
 .article-prose .article-sign b { display: block; font-family: var(--font-display); font-size: 1.15em; color: var(--color-ink); }

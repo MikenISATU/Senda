@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { siFacebook, siX } from "simple-icons";
 import { Backdrop } from "@/components/Backdrop";
 import { CopyLink } from "@/components/landing/CopyLink";
+import { OpenAtTop } from "@/components/landing/OpenAtTop";
 import { ArticleCover } from "@/components/landing/LatestFeature";
 import { Logo } from "@/components/Logo";
 import { articlePath, articles, findArticle, formatDate, readingMinutes } from "@/content/blog";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const WRAP = "mx-auto w-full max-w-[1760px] px-5 md:px-8 2xl:px-12";
-const COLUMN = "mx-auto w-full max-w-[46rem]";
+// One reading column for the whole article. Wide enough to fill a desktop screen sensibly, with larger text there to keep lines readable.
+const COLUMN = "mx-auto w-full max-w-[56rem]";
 
 function Share({ url, title }: { url: string; title: string }) {
   const u = encodeURIComponent(url);
@@ -81,6 +83,7 @@ export default async function ArticlePage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
       <Backdrop />
+      <OpenAtTop slug={a.slug} />
       <div className="relative z-10">
         <header className="sticky top-0 z-40 pt-3">
           <div className={WRAP}>
@@ -110,22 +113,17 @@ export default async function ArticlePage({ params }: Props) {
               </div>
             </div>
 
-            <figure className="mx-auto mt-8 max-w-[62rem] overflow-hidden rounded-[clamp(1rem,2.2vw,1.6rem)] bg-white card-lift">
+            <figure className={`${COLUMN} mt-8 overflow-hidden rounded-[clamp(1rem,2.2vw,1.6rem)] bg-white card-lift`}>
               <ArticleCover article={a} priority />
             </figure>
 
-            <div className={`${COLUMN} article-prose mt-10 max-w-[41rem]`}><a.Body /></div>
+            <div className={`${COLUMN} article-prose mt-10`}><a.Body /></div>
 
-            <div className={`${COLUMN} mt-10 flex flex-wrap items-center justify-between gap-4 border-y border-line py-4`}>
-              <Share url={url} title={a.title} />
-              {back}
-            </div>
-
-            <aside aria-label="About Senda" className="glass mx-auto mt-9 max-w-[41rem] rounded-[1.4rem] p-5 md:p-6">
+            <aside aria-label="About Senda" className={`${COLUMN} glass mt-10 rounded-[1.4rem] p-5 md:p-6`}>
               <b>About Senda</b>
               <p className="mt-1.5 text-slate">Senda is a social wallet on Stellar. Pay friends by username, tip creators and hire people safely. It is a free preview with test money today. <Link href="/" className="link">See how it works</Link>.</p>
             </aside>
-            <p className="mx-auto mt-5 max-w-[41rem] text-[12.5px] text-slate">Stellar is a trademark of the Stellar Development Foundation. Senda is an independent project and is not affiliated with, sponsored by or endorsed by the Stellar Development Foundation.</p>
+            <p className={`${COLUMN} mt-5 text-[12.5px] text-slate`}>Stellar is a trademark of the Stellar Development Foundation. Senda is an independent project and is not affiliated with, sponsored by or endorsed by the Stellar Development Foundation.</p>
           </article>
         </main>
 

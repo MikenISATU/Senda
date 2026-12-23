@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
+import { CommentForm } from "@/components/app/CommentForm";
 import { PostCard } from "@/components/app/PostCard";
 import { Avatar, Notice, timeAgo } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
@@ -18,21 +19,16 @@ export default function PostPage() {
   const { api } = useSession();
   const post = useSWR(`/api/posts/${id}`, (u: string) => api<Post>(u));
   const comments = useSWR(`/api/posts/${id}/comments`, (u: string) => api<C[]>(u));
-  const [body, setBody] = useState("");
   const [err, setErr] = useState<string | null>(null);
   if (post.error) return <div className="p-6"><Notice tone="danger">{(post.error as Error).message}</Notice></div>;
   if (!post.data) return <div className="mx-auto w-full max-w-[720px] px-4 py-6"><FeedSkeleton label="Loading post" /></div>;
   return (
     <div className="mx-auto w-full max-w-[780px]">
       <PostCard key={JSON.stringify([post.data.owned, post.data.like_count])} post={post.data} onChange={() => post.mutate()} />
-      <form className="flex gap-2 border-b border-line px-4 py-3 md:px-6" onSubmit={async (e) => {
-        e.preventDefault(); setErr(null);
-        try { await api(`/api/posts/${id}/comments`, { body: { body } }); setBody(""); comments.mutate(); post.mutate(); } catch (x) { setErr((x as Error).message); }
-      }}>
-        <label htmlFor="c" className="sr-only">Write a comment</label>
-        <input id="c" className="field" value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a comment" maxLength={1000} />
-        <button className="btn-primary" disabled={!body.trim()}>Reply</button>
-      </form>
+      <CommentForm
+        onSend={async (text) => { setErr(null); await api(`/api/posts/${id}/comments`, { body: { body: text } }); await Promise.all([comments.mutate(), post.mutate()]); }}
+        onError={setErr}
+      />
       <ActionError error={err} onClose={() => setErr(null)} />
       <ul>
         {comments.data?.map((c) => (
