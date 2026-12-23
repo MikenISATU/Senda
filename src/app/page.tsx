@@ -8,6 +8,7 @@ import { AboutScene } from "@/components/landing/AboutScene";
 import { CookieNotice, CookieSettingsButton } from "@/components/landing/CookieNotice";
 import { HeroCards } from "@/components/landing/HeroCards";
 import { LatestFeature } from "@/components/landing/LatestFeature";
+import { MenuButton } from "@/components/landing/MenuButton";
 import { Partners } from "@/components/landing/Partners";
 import { Traction } from "@/components/landing/Traction";
 import { VideoShowcase } from "@/components/landing/VideoShowcase";
@@ -25,7 +26,12 @@ const WRAP = "mx-auto w-full max-w-[1760px] px-5 md:px-8 2xl:px-12";
 /** The strip that loops across the very top of the page. */
 const TICKER = ["Free preview with test money", "Nothing real moves yet", "Built on Stellar", "Live on the test network", "Try it and tell us what you think"];
 
-const NAV = [["About", "#about"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["Team", "#team"], ["Partners", "#partners"], ["Questions", "#faq"]];
+/** The header links, in the order the sections appear. Blog is listed only while there is an article to show. */
+const NAV: (readonly [string, string])[] = [
+  ["About", "#about"], ["How it works", "#how"], ["Roadmap", "#roadmap"], ["Team", "#team"],
+  ...(latestArticle ? [["Blog", "#latest"] as const] : []),
+  ["Partners", "#partners"], ["Questions", "#faq"],
+];
 
 const FEATURES = [
   { title: "Send and request", body: "Pay @maria, or ask her to pay you right in chat. It lands in seconds.", tag: "$12.50 sent", tone: "bg-cobalt-soft text-cobalt-deep" },
@@ -115,14 +121,19 @@ export default async function Landing() {
 
         <header className="sticky top-0 z-40 pt-3">
           <div className={WRAP}>
-            <div className="glass glass-blur flex h-[3.75rem] items-center justify-between gap-3 rounded-[1.4rem] pl-4 pr-2 md:pl-5">
-              <Link href="/" className="flex items-center gap-2 font-display text-xl font-bold"><Logo size={28} /> Senda</Link>
+            <div className="glass glass-blur relative flex h-[3.75rem] items-center justify-between gap-3 rounded-[1.4rem] pl-4 pr-2 md:pl-5">
+              <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-xl font-bold"><Logo size={28} /> Senda</Link>
               <nav aria-label="Primary" className="hidden items-center lg:flex">
                 {NAV.map(([t, h]) => (
                   <a key={h} href={h} className="tap inline-flex items-center rounded-full px-3 font-medium text-slate hover:text-ink">{t}</a>
                 ))}
               </nav>
-              <Link href="/login" className="btn-ink">Open Senda</Link>
+              {/* Phones and tablets get the links behind a menu button, beside the main button. */}
+              <div className="flex items-center gap-2">
+                {/* On the narrowest phones the button reads "Open", so it fits on one line beside the menu button. Screen readers still hear "Open Senda". */}
+                <Link href="/login" className="btn-ink whitespace-nowrap"><span>Open<span className="max-[359px]:sr-only"> Senda</span></span></Link>
+                <MenuButton links={NAV} />
+              </div>
             </div>
           </div>
         </header>

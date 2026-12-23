@@ -266,3 +266,56 @@ test("Senda so far: shown only with real counts, as four plain lines, and never 
   await expect(section.locator("[aria-hidden] a, [aria-hidden] button")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("header menu: links in the bar on a wide screen, behind a menu button on phones and tablets", async ({ page }) => {
+  await page.goto("/");
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+  const button = page.getByRole("button", { name: /^(Open|Close) menu$/ });
+  const blogShown = (await page.locator("#latest").count()) > 0;
+  const names = ["About", "How it works", "Roadmap", "Team", ...(blogShown ? ["Blog"] : []), "Partners", "Questions"];
+
+  if (wide) {
+    await expect(button).toBeHidden();
+    const bar = page.getByRole("navigation", { name: "Primary" });
+    expect(await bar.getByRole("link").allTextContents()).toEqual(names);
+    const header = await page.locator("header").boundingBox();
+    for (const link of await bar.getByRole("link").all()) { // every link sits on one row, inside the header
+      const b = await link.boundingBox();
+      expect(b && b.y >= header!.y && b.y + b.height <= header!.y + header!.height).toBe(true);
+    }
+    return;
+  }
+
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
+  const menu = page.locator("#site-menu");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeHidden();
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toBeVisible();
+  expect(await menu.getByRole("link").allTextContents()).toEqual(names);
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const box = (await menu.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height); // the whole list fits without scrolling
+  for (const link of await menu.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await page.locator("main").dispatchEvent("pointerdown"); // a tap outside closes it
+  await expect(menu).toBeHidden();
+
+  await button.click();
+  await menu.getByRole("link", { name: blogShown ? "Blog" : "Team" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(blogShown ? /#latest$/ : /#team$/);
+  await expect(page.locator(blogShown ? "#latest" : "#team")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
