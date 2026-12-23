@@ -35,14 +35,16 @@ const chip = (on: boolean) =>
   }`;
 
 /**
- * One group of options. On a desktop screen it is always open, as a plain heading with the options under it.
- * On a phone or tablet it is a row that shows what is picked, and opens and closes when tapped.
+ * One group of options.
+ * A long group ("always") is a closed row on every screen: it shows what is picked and opens when clicked.
+ * A short group is that same row on a phone or tablet, and a plain heading with its options under it on a desktop.
  */
-function Section({ id, title, summary, warn, extra, children }: { id: string; title: string; summary: string; warn?: boolean; extra?: React.ReactNode; children: React.ReactNode }) {
+function Section({ id, title, summary, warn, always, children }: { id: string; title: string; summary: string; warn?: boolean; always?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div role="group" aria-label={title} data-section={id} className="py-1 first:pt-0 last:pb-0 lg:py-0">
-      <button type="button" aria-expanded={open} aria-controls={`${id}-panel`} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl text-left lg:hidden">
+    <div role="group" aria-label={title} data-section={id} className={`py-1 first:pt-0 last:pb-0 ${always ? "" : "lg:py-4 lg:first:pt-1 lg:last:pb-1"}`}>
+      <button type="button" aria-expanded={open} aria-controls={`${id}-panel`} onClick={() => setOpen(!open)}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl text-left ${always ? "lg:-mx-2 lg:min-h-14 lg:w-[calc(100%+1rem)] lg:px-2 lg:hover:bg-white" : "lg:hidden"}`}>
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-ink">{title}</span>
           <span className={`block truncate text-sm ${warn ? "font-semibold text-danger" : "text-slate"}`} data-summary>{summary}</span>
@@ -50,8 +52,8 @@ function Section({ id, title, summary, warn, extra, children }: { id: string; ti
         <ChevronDown size={20} aria-hidden className={`shrink-0 text-slate transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {/* The wrapper does the hiding: the label style sets its own display. */}
-      <div className="hidden lg:block"><p className="label">{title}{extra}</p></div>
-      <div id={`${id}-panel`} className={open ? "pb-2 pt-1 lg:p-0" : "hidden lg:block"}>{children}</div>
+      {!always && <div className="hidden lg:block"><p className="label">{title}</p></div>}
+      <div id={`${id}-panel`} className={open ? `pb-2 pt-1 ${always ? "" : "lg:p-0"}` : always ? "hidden" : "hidden lg:block"}>{children}</div>
     </div>
   );
 }
@@ -62,8 +64,7 @@ const pickedSummary = (labels: string[], max: number) => (labels.length ? `${lab
 function Picker({ id, legend, hint, items, picked, max, onToggle }: { id: string; legend: string; hint: string; items: readonly { key: string; label: string }[]; picked: string[]; max: number; onToggle: (key: string) => void }) {
   const full = picked.length >= max;
   return (
-    <Section id={id} title={legend} summary={pickedSummary(items.filter((it) => picked.includes(it.key)).map((it) => it.label), max)}
-      extra={<span className="ml-1.5 text-sm font-normal text-slate" aria-live="polite">{picked.length} of {max} picked</span>}>
+    <Section id={id} title={legend} always summary={pickedSummary(items.filter((it) => picked.includes(it.key)).map((it) => it.label), max)}>
       <div className="flex flex-wrap gap-2">
         {items.map((it) => {
           const on = picked.includes(it.key);
@@ -89,7 +90,7 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
   const problem = countProblem(value);
   const preview = positionsLabel(detailsFrom(value).positions?.unit, detailsFrom(value).positions?.count);
   return (
-    <div className="divide-y divide-line rounded-2xl border border-line bg-cloud/50 px-4 py-3 lg:space-y-5 lg:divide-y-0 lg:p-4">
+    <div className="divide-y divide-line rounded-2xl border border-line bg-cloud/50 px-4 py-3 lg:px-5">
       <Section id="level" title="Job level" summary={levelLabel(value.level) ?? "Not set"}>
         <div className="flex flex-wrap gap-2">
           {JOB_LEVELS.map((l) => {
