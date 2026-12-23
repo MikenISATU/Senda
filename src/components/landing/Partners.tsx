@@ -20,6 +20,8 @@ const ITEMS: Partner[] = [
   { slug: "trustless-work", name: "Trustless Work", note: "Milestone payments", word: "font-display font-bold" },
   { slug: "vercel", name: "Vercel", note: "Hosting", icon: siVercel, word: "font-sans font-semibold" },
   { slug: "web3-iloilo", name: "Web3 Iloilo", note: "Community", word: "font-display font-bold" },
+  { slug: "stellar-philippines", name: "Stellar Philippines", note: "Community", word: "font-display font-bold" },
+  { slug: "web3-aklan", name: "Web3 Aklan", note: "Community", word: "font-display font-bold" },
 ];
 
 /** Looked up once when the page is built. */

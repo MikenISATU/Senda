@@ -3,10 +3,12 @@
  * and a few drifting shapes. Pure CSS (see "Moving backdrop" in globals.css),
  * so it costs nothing to load, and it stands still for people who ask for less motion.
  * It sits behind the page: put the content in a wrapper with "relative z-10".
+ * With "contained" it fills only the box it is placed in (that box needs "relative overflow-hidden"),
+ * for a page where one part keeps its own background.
  */
-export function Backdrop() {
+export function Backdrop({ contained = false }: { contained?: boolean }) {
   return (
-    <div className="backdrop" aria-hidden>
+    <div className={contained ? "backdrop backdrop-contained" : "backdrop"} aria-hidden>
       <i className="glow-a" />
       <i className="glow-b" />
       <i className="floor" />

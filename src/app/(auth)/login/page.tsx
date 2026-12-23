@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLoginWithEmail } from "@privy-io/react-auth";
 import { Suspense, useEffect, useState } from "react";
+import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
 import { FeatureDemo } from "@/components/landing/FeatureDemo";
 import { Notice, Spinner } from "@/components/ui/bits";
@@ -79,12 +80,14 @@ function LoginInner() {
         <p className="mt-8 hidden text-sm text-white/55 lg:block">Free preview with test money. Nothing real moves yet.</p>
       </aside>
 
-      <section className="flex flex-col bg-cloud px-6 py-8 md:px-12 lg:py-10">
-        <Link href="/" className="tap inline-flex items-center gap-1 self-start text-slate hover:text-ink">
+      {/* The form side carries the moving background from the main site; the dark side stays as it is. */}
+      <section className="relative flex flex-col overflow-hidden bg-cloud px-6 py-8 md:px-12 lg:py-10">
+        <Backdrop contained />
+        <Link href="/" className="tap relative z-10 inline-flex items-center gap-1 self-start text-slate hover:text-ink">
           <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
           Back
         </Link>
-        <div className="mx-auto my-auto w-full max-w-[440px] py-10">
+        <div className="glass glass-blur relative z-10 mx-auto my-auto w-full max-w-[460px] rounded-[1.75rem] p-6 md:p-9" data-login-card>
           <h2 className="text-4xl font-semibold">Welcome to Senda</h2>
           <p className="mt-2 text-slate">Sign in or create your account with your email. One step for both.</p>
           <div className="mt-8">

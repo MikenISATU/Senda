@@ -133,6 +133,7 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
    few slow shapes. Only transforms and background-position move, so it stays
    smooth on phones. Everything stops for people who ask for reduced motion. */
 .backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--color-cloud); }
+.backdrop.backdrop-contained { position: absolute; }
 .backdrop i { position: absolute; display: block; }
 .backdrop .glow-a { width: min(1500px, 130vw); height: 900px; right: -22%; top: -360px; border-radius: 50%; background: radial-gradient(closest-side, rgba(65, 105, 245, 0.20), transparent); animation: backdrop-a 19s ease-in-out infinite alternate; }
 .backdrop .glow-b { width: min(1300px, 120vw); height: 820px; left: -26%; top: 44%; border-radius: 50%; background: radial-gradient(closest-side, rgba(36, 203, 168, 0.20), transparent); animation: backdrop-b 23s ease-in-out infinite alternate; }
@@ -260,7 +261,7 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 
 /* Partner strip: loops left to right, pauses on hover. */
 @keyframes marquee-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.marquee-track { animation: marquee-ltr 60s linear infinite; }
+.marquee-track { animation: marquee-ltr 77s linear infinite; } /* 9 partners: same pace as before */
 .marquee:hover .marquee-track { animation-play-state: paused; }
 
 /* ───────────── Loading states ─────────────
@@ -314,7 +315,7 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
    characters. One character measures about 0.51 of the letter size in this typeface; 0.545 leaves a
    little room. Capped so the four lines stay about as tall as the phone. */
 .traction-text { container-type: inline-size; }
-.traction-lines { font-size: 2.4rem; font-size: min(10rem, calc(100cqw / (var(--chars, 14) * 0.545))); }
+.traction-lines { font-size: 2.4rem; font-size: min(8rem, calc(100cqw / (var(--chars, 14) * 0.545))); }
 /* The bell's count pops when it changes. It only grows, it never fades, so the count is always visible. */
 .traction-badge { animation: traction-pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
 @keyframes traction-pop { from { transform: scale(0.55); } to { transform: none; } }
