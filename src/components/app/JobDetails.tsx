@@ -1,6 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import {
   categoryLabels, JOB_CATEGORIES, JOB_LEVELS, JOB_SKILLS, type JobDetails, levelLabel, MAX_CATEGORIES, MAX_POSITIONS, MAX_SKILLS,
   POSITION_UNITS, type PositionUnit, positionsLabel, skillLabels,
@@ -33,13 +34,36 @@ const chip = (on: boolean) =>
     on ? "border-cobalt bg-cobalt-soft text-cobalt-deep" : "border-line bg-white text-ink hover:bg-cloud"
   }`;
 
+/**
+ * One group of options. On a desktop screen it is always open, as a plain heading with the options under it.
+ * On a phone or tablet it is a row that shows what is picked, and opens and closes when tapped.
+ */
+function Section({ id, title, summary, warn, extra, children }: { id: string; title: string; summary: string; warn?: boolean; extra?: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div role="group" aria-label={title} data-section={id} className="py-1 first:pt-0 last:pb-0 lg:py-0">
+      <button type="button" aria-expanded={open} aria-controls={`${id}-panel`} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl text-left lg:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-ink">{title}</span>
+          <span className={`block truncate text-sm ${warn ? "font-semibold text-danger" : "text-slate"}`} data-summary>{summary}</span>
+        </span>
+        <ChevronDown size={20} aria-hidden className={`shrink-0 text-slate transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {/* The wrapper does the hiding: the label style sets its own display. */}
+      <div className="hidden lg:block"><p className="label">{title}{extra}</p></div>
+      <div id={`${id}-panel`} className={open ? "pb-2 pt-1 lg:p-0" : "hidden lg:block"}>{children}</div>
+    </div>
+  );
+}
+
+/** "AI Jobs, Robotics" for the closed row, or a plain "None picked". */
+const pickedSummary = (labels: string[], max: number) => (labels.length ? `${labels.length} of ${max}: ${labels.join(", ")}` : "None picked");
+
 function Picker({ id, legend, hint, items, picked, max, onToggle }: { id: string; legend: string; hint: string; items: readonly { key: string; label: string }[]; picked: string[]; max: number; onToggle: (key: string) => void }) {
   const full = picked.length >= max;
   return (
-    <fieldset>
-      <legend className="label">
-        {legend} <span className="ml-1.5 text-sm font-normal text-slate" aria-live="polite">{picked.length} of {max} picked</span>
-      </legend>
+    <Section id={id} title={legend} summary={pickedSummary(items.filter((it) => picked.includes(it.key)).map((it) => it.label), max)}
+      extra={<span className="ml-1.5 text-sm font-normal text-slate" aria-live="polite">{picked.length} of {max} picked</span>}>
       <div className="flex flex-wrap gap-2">
         {items.map((it) => {
           const on = picked.includes(it.key);
@@ -51,7 +75,7 @@ function Picker({ id, legend, hint, items, picked, max, onToggle }: { id: string
         })}
       </div>
       <p className="hint">{hint}</p>
-    </fieldset>
+    </Section>
   );
 }
 
@@ -65,9 +89,8 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
   const problem = countProblem(value);
   const preview = positionsLabel(detailsFrom(value).positions?.unit, detailsFrom(value).positions?.count);
   return (
-    <div className="space-y-5 rounded-2xl border border-line bg-cloud/50 p-4">
-      <fieldset>
-        <legend className="label">Job level</legend>
+    <div className="divide-y divide-line rounded-2xl border border-line bg-cloud/50 px-4 py-3 lg:space-y-5 lg:divide-y-0 lg:p-4">
+      <Section id="level" title="Job level" summary={levelLabel(value.level) ?? "Not set"}>
         <div className="flex flex-wrap gap-2">
           {JOB_LEVELS.map((l) => {
             const on = value.level === l.key;
@@ -75,13 +98,12 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
           })}
         </div>
         <p className="hint">Pick one. Tap it again to clear it.</p>
-      </fieldset>
+      </Section>
 
       <Picker id="category" legend="Job categories" hint={`Pick up to ${MAX_CATEGORIES}.`} items={JOB_CATEGORIES} picked={value.categories} max={MAX_CATEGORIES} onToggle={toggle("categories", MAX_CATEGORIES)} />
       <Picker id="skill" legend="Job tags and skills" hint={`Pick up to ${MAX_SKILLS}.`} items={JOB_SKILLS} picked={value.skills} max={MAX_SKILLS} onToggle={toggle("skills", MAX_SKILLS)} />
 
-      <fieldset>
-        <legend className="label">Available positions</legend>
+      <Section id="positions" title="Available positions" summary={problem ?? preview ?? "Not set"} warn={!!problem}>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="w-28">
             <label className="sr-only" htmlFor="pos-n">Number</label>
@@ -104,7 +126,7 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
         <p id="pos-help" className={`hint ${problem ? "text-danger" : ""}`} role={problem ? "alert" : undefined}>
           {problem ?? (preview ? <>Shows as <b className="text-ink">{preview}</b>. Each job is paid to one person for now, so post again for the next one.</> : "Leave the number empty to leave this out.")}
         </p>
-      </fieldset>
+      </Section>
     </div>
   );
 }

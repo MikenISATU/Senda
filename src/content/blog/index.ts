@@ -43,7 +43,7 @@ const ALL: Article[] = [instaward.article];
  *   false = hidden. The article files and covers stay in the project, untouched.
  *   true  = shown again, exactly as before.
  */
-export const SHOW_ARTICLES: boolean = false;
+export const SHOW_ARTICLES: boolean = true;
 
 /** Every article in the project, newest first, whether it is shown or not. */
 export const allArticles: Article[] = [...ALL].sort((a, b) => b.date.localeCompare(a.date));
