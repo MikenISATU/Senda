@@ -41,7 +41,7 @@ export const POST = route(async (req: NextRequest) => {
     caller: c, kind: "tip", provider: p.provider, tx,
     payload: { toId, postId: b.postId ?? null, asset: b.asset },
     summary: {
-      title: `Tip @${creatorName} ${formatAmount(gross, 7)} ${b.asset}`,
+      title: `Tip ${formatAmount(gross, 7)} ${b.asset} to @${creatorName}`,
       lines: [
         { label: "Total", value: `${formatAmount(gross, 7)} ${b.asset}` },
         ...feeLines(`@${creatorName}`, p, b.asset),

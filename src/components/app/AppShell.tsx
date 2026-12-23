@@ -149,31 +149,35 @@ function RightRail() {
   const w = useSWR("/api/wallet", (u: string) => api<WalletSummary>(u), { refreshInterval: 30_000 });
   const people = useSWR("/api/follows", (u: string) => api<Person[]>(u));
   const b = w.data?.balances;
+  const onWallet = usePathname().startsWith("/wallet");
   return (
     <aside className="sticky top-0 hidden h-dvh w-[336px] shrink-0 flex-col gap-4 overflow-y-auto px-5 py-6 xl:flex">
-      <section aria-label="Balance" className="hero-card relative overflow-hidden rounded-[1.75rem] p-5">
-        <div aria-hidden className="absolute -right-10 -top-14 size-44 rounded-full bg-snow/10 blur-2xl" />
-        <div className="relative">
-          <p className="text-sm text-snow/70">Balance</p>
-          {!w.data ? <span role="status" className="mt-2 block space-y-2"><span className="sr-only">Loading your balance</span><Skeleton className="h-10 w-40 opacity-40" /><Skeleton className="h-4 w-24 opacity-40" /></span> : (
-            <>
-              <p className="mt-1 font-display text-[2.6rem] font-bold leading-none tracking-tight"><span className="text-snow/60">$</span><Amount value={b?.usdc ?? "0"} decimals={2} /></p>
-              <p className="mt-2 text-sm text-snow/70"><Amount value={b?.xlm ?? "0"} decimals={2} /> XLM</p>
-            </>
-          )}
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            {[
-              { href: "/wallet", label: "Send", icon: ArrowUpRight },
-              { href: "/wallet#receive", label: "Receive", icon: ArrowDownLeft },
-              { href: config?.faucetEnabled ? "/wallet#faucet" : "/wallet", label: config?.faucetEnabled ? "Top up" : "History", icon: config?.faucetEnabled ? Plus : Wallet },
-            ].map(({ href, label, icon: Icon }) => (
-              <Link key={label} href={href} className="flex flex-col items-center gap-1.5 rounded-2xl bg-snow/10 py-3 text-xs font-semibold text-snow hover:bg-snow/20">
-                <span className="grid size-8 place-items-center rounded-xl bg-snow text-night"><Icon size={16} aria-hidden /></span>{label}
-              </Link>
-            ))}
+      {/* The Wallet page already shows the full balance, so this short version is left out there. */}
+      {!onWallet && (
+        <section aria-label="Balance" className="hero-card relative overflow-hidden rounded-[1.75rem] p-5">
+          <div aria-hidden className="absolute -right-10 -top-14 size-44 rounded-full bg-snow/10 blur-2xl" />
+          <div className="relative">
+            <p className="text-sm text-snow/70">Balance</p>
+            {!w.data ? <span role="status" className="mt-2 block space-y-2"><span className="sr-only">Loading your balance</span><Skeleton className="h-10 w-40 opacity-40" /><Skeleton className="h-4 w-24 opacity-40" /></span> : (
+              <>
+                <p className="mt-1 font-display text-[2.6rem] font-bold leading-none tracking-tight"><span className="text-snow/60">$</span><Amount value={b?.usdc ?? "0"} decimals={2} /></p>
+                <p className="mt-2 text-sm text-snow/70"><Amount value={b?.xlm ?? "0"} decimals={2} /> XLM</p>
+              </>
+            )}
+            <div className="mt-5 grid grid-cols-3 gap-2">
+              {[
+                { href: "/wallet", label: "Send", icon: ArrowUpRight },
+                { href: "/wallet#receive", label: "Receive", icon: ArrowDownLeft },
+                { href: config?.faucetEnabled ? "/wallet#faucet" : "/wallet", label: config?.faucetEnabled ? "Top up" : "History", icon: config?.faucetEnabled ? Plus : Wallet },
+              ].map(({ href, label, icon: Icon }) => (
+                <Link key={label} href={href} className="flex flex-col items-center gap-1.5 rounded-2xl bg-snow/10 py-3 text-xs font-semibold text-snow hover:bg-snow/20">
+                  <span className="grid size-8 place-items-center rounded-xl bg-snow text-night"><Icon size={16} aria-hidden /></span>{label}
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {!!people.data?.length && (
         <section className="rounded-[1.75rem] bg-white p-5 ring-1 ring-line">

@@ -1,8 +1,11 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { optionalUser, requireUser } from "@/lib/server/auth";
 import { readOnchainJob, syncEscrow } from "@/lib/server/escrow";
-import { bad, forbidden, ok, route } from "@/lib/server/http";
-import { loadJob, roleIn } from "@/lib/server/jobs";
+import { CategoriesSchema, deadlineProblem, detailColumns, editBlock, LevelSchema, PositionsSchema, SkillsSchema } from "@/lib/job-details";
+import { bad, body, forbidden, ok, rateLimit, route } from "@/lib/server/http";
+import { loadJob, notify, roleIn } from "@/lib/server/jobs";
+import { toStroops } from "@/lib/stellar/amount";
 import { db, must, PUBLIC_PROFILE_FIELDS } from "@/lib/server/supabase";
 import { heldInEscrow, loadMilestones, loadTwEscrow, syncMilestoneJob, twConfig } from "@/lib/server/trustless";
 
@@ -63,6 +66,71 @@ export const GET = route(async (req: NextRequest, { params }: Ctx) => {
     conversationId: conv?.id ?? null,
     now: Math.floor(Date.now() / 1000),
   });
+});
+
+const Patch = z.object({
+  title: z.string().trim().min(4).max(120).optional(),
+  description: z.string().trim().min(10).max(5000).optional(),
+  role: z.string().trim().max(60).nullable().optional(),
+  budget: z.string().trim().max(24).optional(),
+  deadline: z.string().datetime().optional(),
+  level: LevelSchema.nullable().optional(),
+  categories: CategoriesSchema.optional(),
+  skills: SkillsSchema.optional(),
+  positions: PositionsSchema.nullable().optional(),
+});
+
+/**
+ * The client edits or reschedules a job. Only while it is open for applications:
+ * after an offer is sent the offer carries the agreed amount and deadline, and once the
+ * payment is locked the deadline is fixed in the escrow contract.
+ */
+export const PATCH = route(async (req: NextRequest, { params }: Ctx) => {
+  const { id } = await params;
+  const c = await requireUser(req);
+  await rateLimit(`job-edit:${c.profile.id}`, 30, 3600);
+  const b = await body(req, Patch);
+  const job = await loadJob(id);
+  if (job.client_id !== c.profile.id) throw forbidden("Only the person who posted this job can change it.");
+  const blocked = editBlock(job, c.profile.id);
+  if (blocked) throw bad(blocked);
+
+  const set: Record<string, unknown> = {};
+  if (b.title !== undefined) set.title = b.title;
+  if (b.description !== undefined) set.description = b.description;
+  if (b.role !== undefined) set.role = b.role || null;
+  if (b.budget !== undefined) {
+    // A milestone job's budget is the total of its parts, so it is not changed on its own.
+    if (job.escrow_provider === "trustless_work") throw bad("This job's budget is the total of its milestones. Cancel it and post again to change the amounts.");
+    if (toStroops(b.budget) <= 0n) throw bad("Budget must be positive.");
+    set.budget = b.budget;
+  }
+  if (b.deadline !== undefined) {
+    const late = deadlineProblem(b.deadline);
+    if (late) throw bad(late);
+    set.deadline = b.deadline;
+  }
+  Object.assign(set, detailColumns({
+    ...(b.level !== undefined ? { level: b.level } : {}),
+    ...(b.categories !== undefined ? { categories: b.categories } : {}),
+    ...(b.skills !== undefined ? { skills: b.skills } : {}),
+    ...(b.positions !== undefined ? { positions: b.positions as { unit: "positions" | "openings" | "slots"; count: number | null } | null } : {}),
+  }));
+  if (!Object.keys(set).length) throw bad("Nothing to change.");
+
+  // The status is checked again in the same statement, so an offer sent in the meantime cannot be overwritten.
+  const updated = must(await db().from("jobs").update(set).eq("id", id).eq("client_id", c.profile.id).eq("status", "DRAFT").select("*").maybeSingle());
+  if (!updated) throw bad("This job can only be changed while it is open for applications.");
+
+  // People who already applied are told when the money or the date changes.
+  const moneyOrDate = (b.budget !== undefined && Number(b.budget) !== Number(job.budget)) || (b.deadline !== undefined && new Date(b.deadline).getTime() !== new Date(job.deadline).getTime());
+  if (moneyOrDate) {
+    const applied = (await db().from("applications").select("freelancer_id").eq("job_id", id).in("status", ["pending", "shortlisted"])).data ?? [];
+    const what = b.deadline !== undefined && b.budget === undefined ? "changed the deadline of" : "updated";
+    await Promise.all([...new Set(applied.map((a) => (a as { freelancer_id: string }).freelancer_id))].map((to) =>
+      notify(to, "job_updated", `@${c.profile.username} ${what} "${(updated as { title: string }).title}". Check the new terms.`, c.profile.id, id).catch(() => null)));
+  }
+  return ok(updated);
 });
 
 /** Client cancels a job that has no funded escrow. */

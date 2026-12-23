@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app/AppShell";
 import { FiatValue } from "@/components/app/FiatValue";
+import { countProblem, type DetailsDraft, detailsFrom, EMPTY_DRAFT, JobDetailsFields } from "@/components/app/JobDetails";
+import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
 import { useSession } from "@/lib/client/session";
 
 type Part = { description: string; amount: string };
@@ -18,6 +20,7 @@ export default function NewJob() {
   // "once": one payment through Senda's own escrow. "milestones": paid in parts through a Trustless Work escrow.
   const [mode, setMode] = useState<"once" | "milestones">("once");
   const [parts, setParts] = useState<Part[]>([{ description: "", amount: "" }, { description: "", amount: "" }]);
+  const [details, setDetails] = useState<DetailsDraft>(EMPTY_DRAFT);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -39,7 +42,11 @@ export default function NewJob() {
       <form className="sheet space-y-4 p-5" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setErr(null);
         try {
-          const base = { title: f.title, description: f.description, role: f.role || undefined, deadline: new Date(f.deadline).toISOString() };
+          const d = detailsFrom(details);
+          const base = {
+            title: f.title, description: f.description, role: f.role || undefined, deadline: new Date(f.deadline).toISOString(),
+            ...(d.level ? { level: d.level } : {}), ...(d.categories.length ? { categories: d.categories } : {}), ...(d.skills.length ? { skills: d.skills } : {}), ...(d.positions ? { positions: d.positions } : {}),
+          };
           const j = await api<{ id: string }>("/api/jobs", {
             body: byMilestone
               ? { ...base, asset: f.asset, budget: totalText, milestones: parts.map((p) => ({ description: p.description.trim(), amount: p.amount.trim() })) }
@@ -50,7 +57,7 @@ export default function NewJob() {
       }}>
         <div><label className="label" htmlFor="t">Title</label><input id="t" className="field" value={f.title} onChange={set("title")} minLength={4} maxLength={120} required /></div>
         <div><label className="label" htmlFor="r">Role</label><input id="r" className="field" value={f.role} onChange={set("role")} maxLength={60} placeholder="e.g. Illustrator, Rust developer" /></div>
-        <div><label className="label" htmlFor="d">What needs doing</label><textarea id="d" className="field min-h-32 py-2.5" value={f.description} onChange={set("description")} minLength={10} maxLength={5000} required /><p className="hint">Be specific about deliverables. The freelancer's proof is checked against this.</p></div>
+        <div><label className="label" htmlFor="d">What needs doing</label><AutoGrowTextarea id="d" className="field min-h-32 py-2.5" value={f.description} onChange={set("description")} minLength={10} maxLength={5000} required /><p className="hint">Be specific about deliverables. The freelancer's proof is checked against this.</p></div>
 
         {config?.milestonesConfigured && (
           <fieldset>
@@ -126,8 +133,9 @@ export default function NewJob() {
           </div>
         )}
         <div className="min-w-0"><label className="label" htmlFor="dl">Deadline</label><input id="dl" type="datetime-local" className="field" value={f.deadline} onChange={set("deadline")} required /><p className="hint">{byMilestone ? "The date the whole job should be finished by." : "If no proof arrives by the deadline, you can reclaim the escrow in full."}</p></div>
+        <JobDetailsFields value={details} onChange={setDetails} />
         <ActionError error={err} onClose={() => setErr(null)} />
-        <button className="btn-primary" disabled={busy || (byMilestone && total <= 0)}>{busy ? "Posting" : "Post job"}</button>
+        <button className="btn-primary" disabled={busy || (byMilestone && total <= 0) || !!countProblem(details)}>{busy ? "Posting" : "Post job"}</button>
       </form>
     </div>
   );

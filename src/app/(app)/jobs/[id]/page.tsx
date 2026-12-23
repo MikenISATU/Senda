@@ -2,16 +2,18 @@
 
 import { ActionError } from "@/components/ui/Dialogs";
 import { PageSkeleton } from "@/components/ui/Loading";
-import { ExternalLink } from "lucide-react";
+import { CalendarClock, ExternalLink, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { Chat } from "@/components/app/Chat";
+import { JobBadges } from "@/components/app/JobDetails";
 import { MilestonePanel, type MilestoneEscrow, type MilestoneTerm } from "@/components/app/MilestonePanel";
 import { Amount, Avatar, Notice } from "@/components/ui/bits";
 import { Modal } from "@/components/ui/Modal";
 import { STATUS_LABEL, STEPS, stepIndex } from "@/lib/client/jobs";
+import { detailsOf } from "@/lib/job-details";
 import { useSession } from "@/lib/client/session";
 import type { PreparedIntent, PublicProfile } from "@/lib/client/types";
 import { uploadFile } from "@/lib/client/upload";
@@ -22,7 +24,8 @@ type Onchain = {
   disputedAt: number; settleProposer: string | null; settleAmount: string; paidFreelancer: string; paidFee: string; refundedClient: string; feeBps: number;
 };
 type D = {
-  job: { id: string; title: string; description: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; client_id: string; freelancer_id: string | null; escrow_provider?: "senda" | "trustless_work" };
+  job: { id: string; title: string; description: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; client_id: string; freelancer_id: string | null; escrow_provider?: "senda" | "trustless_work";
+    level?: string | null; categories?: string[] | null; skills?: string[] | null; positions_unit?: string | null; positions_count?: number | null };
   milestones: MilestoneTerm[]; milestoneEscrow: MilestoneEscrow | null;
   role: "client" | "freelancer" | "mediator" | "viewer";
   client: PublicProfile; freelancer: PublicProfile | null;
@@ -43,6 +46,7 @@ export default function JobPage() {
   const [offerFor, setOfferFor] = useState<{ id: string; username?: string | null; amount: string } | null>(null);
   const [splitFor, setSplitFor] = useState<"resolve_dispute" | "propose_settlement" | null>(null);
   const [tab, setTab] = useState<"details" | "chat">("details");
+  const [rescheduling, setRescheduling] = useState(false);
 
   if (error) return <div className="p-6"><Notice tone="danger">{(error as Error).message}</Notice></div>;
   if (!data) return <PageSkeleton label="Loading job" />;
@@ -70,6 +74,7 @@ export default function JobPage() {
       <div className="pb-4 pt-5">
         <p className="text-sm text-slate"><Link href="/jobs" className="hover:underline">Jobs</Link></p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">{job.title}</h1>
+        <JobBadges details={detailsOf(job)} className="mt-2.5" />
         <p className="mt-1 text-slate"><Amount value={amount} asset={job.asset} decimals={7} /> due {new Date(job.deadline).toLocaleString()}</p>
       </div>
 
@@ -98,6 +103,12 @@ export default function JobPage() {
             <ActionError error={err} onClose={() => setErr(null)} />
             <div className="mt-3 flex flex-wrap gap-2">
               {/* Open job */}
+              {job.status === "DRAFT" && role === "client" && (
+                <>
+                  <Link href={`/jobs/${id}/edit`} className="btn-outline"><Pencil size={16} aria-hidden /> Edit job</Link>
+                  <button className="btn-outline" onClick={() => setRescheduling(true)}><CalendarClock size={16} aria-hidden /> Reschedule</button>
+                </>
+              )}
               {job.status === "DRAFT" && role === "client" && <button className="btn-outline" onClick={() => call(async () => { await api(`/api/jobs/${id}`, { method: "DELETE" }); router.push("/jobs"); })}>Cancel job</button>}
               {/* Offer */}
               {job.status === "OFFERED" && myPendingOffer && (
@@ -210,12 +221,42 @@ export default function JobPage() {
         </div>
       )}
 
+      {rescheduling && <RescheduleModal jobId={id} deadline={job.deadline} onClose={() => setRescheduling(false)} onDone={() => { setRescheduling(false); mutate(); }} />}
       {offerFor && <OfferModal jobId={id} asset={job.asset} fixedAmount={byMilestone} target={byMilestone ? { ...offerFor, amount: String(Number(job.budget)) } : offerFor} defaultDeadline={job.deadline} onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); mutate(); }} />}
       {splitFor && oc && (
         <SplitModal title={splitFor === "resolve_dispute" ? "Resolve dispute" : "Propose a split"} total={oc.amount} asset={job.asset} onClose={() => setSplitFor(null)}
           onSubmit={(v) => { setSplitFor(null); act(splitFor, { freelancerAmount: v }); }} />
       )}
     </div>
+  );
+}
+
+/** A date and time as the date field wants it, in the person's own time zone. */
+function localInput(iso: string) {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function RescheduleModal({ jobId, deadline, onClose, onDone }: { jobId: string; deadline: string; onClose: () => void; onDone: () => void }) {
+  const { api } = useSession();
+  const [value, setValue] = useState(localInput(deadline));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const same = value === localInput(deadline);
+  return (
+    <Modal open onClose={onClose} title="Reschedule">
+      <form className="space-y-3" onSubmit={async (e) => {
+        e.preventDefault(); setErr(null); setBusy(true);
+        try { await api(`/api/jobs/${jobId}`, { method: "PATCH", body: { deadline: new Date(value).toISOString() } }); onDone(); }
+        catch (x) { setErr((x as Error).message); setBusy(false); }
+      }}>
+        <p className="text-sm text-slate">Now due <b className="text-ink">{new Date(deadline).toLocaleString()}</b>.</p>
+        <div><label className="label" htmlFor="rs">New deadline</label><input id="rs" type="datetime-local" className="field" value={value} onChange={(e) => setValue(e.target.value)} required /></div>
+        <p className="text-sm text-slate">You can change the date while the job is open. Once the payment is locked, the date is fixed in the escrow.</p>
+        <ActionError error={err} onClose={() => setErr(null)} />
+        <button className="btn-primary w-full" disabled={busy || same || !value}>{busy ? "Saving" : "Save new deadline"}</button>
+      </form>
+    </Modal>
   );
 }
 

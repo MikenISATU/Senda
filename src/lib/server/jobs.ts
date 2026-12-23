@@ -6,6 +6,8 @@ import { db, must } from "./supabase";
 export type JobRow = {
   id: string; client_id: string; freelancer_id: string | null; title: string; description: string; role: string | null;
   budget: string; asset: "XLM" | "USDC"; deadline: string; status: string; agreed_amount: string | null; created_at: string; updated_at: string;
+  escrow_provider?: "senda" | "trustless_work";
+  level?: string | null; categories?: string[] | null; skills?: string[] | null; positions_unit?: string | null; positions_count?: number | null;
 };
 
 export async function loadJob(id: string): Promise<JobRow> {
