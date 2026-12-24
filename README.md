@@ -366,7 +366,17 @@ pnpm dev                       # http://localhost:3000
 
 In Supabase, run `supabase/RUN_THIS_IN_SUPABASE.sql` once in the SQL Editor. The contract addresses above are already in `.env.example`.
 
-Already running Senda? Run only the files you have not run yet, in order: `supabase/migrations/20261205000009_milestone_jobs.sql`, then `supabase/migrations/20261212000010_reactions.sql` (reactions on posts and chat messages). Both are safe to run twice. Until the reactions file is run, likes keep working as hearts and chats load without reactions. Reflector prices need no setup on testnet. Chat messages, typing dots, the "seen" checks and the bell update live once `SUPABASE_JWT_SECRET` is set; without it the app checks for news every few seconds and typing is not shown. Swaps at the market price need the faucet wallet's key (`FAUCET_TREASURY_SECRET`); without it swaps use the test exchange. Milestone jobs need a free Trustless Work API key in `TRUSTLESS_WORK_API_KEY`; without it the app works as before and simply does not offer milestones.
+`RUN_THIS_IN_SUPABASE.sql` is every file in [`supabase/migrations/`](supabase/migrations/) joined in order, for a new database. A database set up earlier only needs the newer files from that folder, run in number order.
+
+The app runs with only the Supabase and Privy keys. Each setting below adds one feature:
+
+| Setting | Adds | Without it |
+|---|---|---|
+| `SUPABASE_JWT_SECRET` | Live updates: chat messages, typing dots, the "seen" checks and the bell | The app checks for news every few seconds, and typing is not shown |
+| `FAUCET_TREASURY_SECRET` | Swaps at the market price on testnet | Swaps use the test exchange |
+| `TRUSTLESS_WORK_API_KEY` (free) | Milestone jobs | Jobs work as before, without milestones |
+
+Reflector prices need no setup on testnet.
 
 Checks:
 

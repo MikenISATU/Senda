@@ -54,5 +54,7 @@ export const OUTSIDE_NEWS: OutsideNews[] = [
     url: "https://stellar.org/2026-year-in-review",
     host: "stellar.org",
     tone: "mint",
+    // The top of Stellar's own review page, supplied by the team and trimmed to the cover shape.
+    cover: { webp: "/news/stellar-2026-in-review.webp", fallback: "/news/stellar-2026-in-review.jpg", width: 1294, height: 679 },
   },
 ];

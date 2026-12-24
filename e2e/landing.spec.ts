@@ -209,7 +209,8 @@ test("News row: Senda's article first, outside news beside it, moving on by itse
 
   await expect(cards.nth(2).locator("img")).toHaveAttribute("src", "/news/stellar-2026-unwrapped.jpg");
   expect((await page.request.get("/news/stellar-2026-unwrapped.webp")).status()).toBe(200);
-  await expect(cards.nth(3).locator("img")).toHaveCount(0);
+  await expect(cards.nth(3).locator("img")).toHaveAttribute("src", "/news/stellar-2026-in-review.jpg");
+  expect((await page.request.get("/news/stellar-2026-in-review.webp")).status()).toBe(200);
 
   // Every card fills its place in the row and all four are the same size, however little a card says.
   const sizes = await cards.evaluateAll((els) => els.map((li) => { const card = li.querySelector("article")!.getBoundingClientRect(); const slot = li.getBoundingClientRect(); return { card: [Math.round(card.width), Math.round(card.height)], slot: [Math.round(slot.width), Math.round(slot.height)] }; }));
