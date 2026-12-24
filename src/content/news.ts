@@ -14,8 +14,10 @@ export type OutsideNews = {
   url: string;
   /** The short address shown on the link, for example "risein.com". */
   host: string;
-  /** Which of Senda's colours the card's cover uses. */
+  /** Which of Senda's colours the card's cover uses when there is no picture. */
   tone: "cobalt" | "ink" | "mint";
+  /** A cover picture, kept in public/news. Only add one you are allowed to show. */
+  cover?: { webp: string; fallback: string; width: number; height: number };
 };
 
 export const OUTSIDE_NEWS: OutsideNews[] = [
@@ -28,6 +30,8 @@ export const OUTSIDE_NEWS: OutsideNews[] = [
     url: "https://www.risein.com/blog/stellar-instawards-december-2026-22-philippine-projectsapproved-for-110k",
     host: "risein.com",
     tone: "cobalt",
+    // The article's own cover, supplied by the team.
+    cover: { webp: "/news/risein-instawards-dec-2026.webp", fallback: "/news/risein-instawards-dec-2026.jpg", width: 999, height: 547 },
   },
   {
     id: "buildonstellar-post",

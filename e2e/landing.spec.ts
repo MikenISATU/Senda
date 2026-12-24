@@ -179,7 +179,7 @@ test("Latest from Senda: when hidden, nothing of it is public", async ({ page, r
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("News row: Senda's article first, outside news beside it, and arrows that move one card", async ({ page }) => {
+test("News row: Senda's article first, outside news beside it, moving on by itself with dots to choose", async ({ page }) => {
   test.skip(!(await articlesShown(page)), "articles are hidden for now");
   const latest = page.locator("#latest");
   const cards = latest.locator("[data-news] ul > li");
@@ -197,35 +197,57 @@ test("News row: Senda's article first, outside news beside it, and arrows that m
     await expect(link).toHaveAccessibleName(/opens in a new tab/);
   }
 
+  // The Rise In card carries its picture; the other outside cards keep a drawn cover.
+  // (Asked for directly, so the row is not scrolled sideways to make the picture load.)
+  await expect(cards.nth(1).locator("img")).toHaveAttribute("src", "/news/risein-instawards-dec-2026.jpg");
+  await expect(cards.nth(1).locator("source")).toHaveAttribute("srcset", "/news/risein-instawards-dec-2026.webp");
+  for (const [file, type] of [["jpg", "image/jpeg"], ["webp", "image/webp"]]) {
+    const got = await page.request.get(`/news/risein-instawards-dec-2026.${file}`);
+    expect(got.status()).toBe(200);
+    expect(got.headers()["content-type"]).toContain(type);
+  }
+  await expect(cards.nth(2).locator("img")).toHaveCount(0);
+
   // Two cards across from tablet width up, one (with the next peeking in) on a phone.
   const width = page.viewportSize()!.width;
   const track = latest.locator("[data-news] ul");
   await track.scrollIntoViewIfNeeded();
   const [t, c] = await Promise.all([track.boundingBox(), cards.first().boundingBox()]);
   const share = c!.width / t!.width;
-  if (width >= 640) { expect(share).toBeGreaterThan(0.44); expect(share).toBeLessThan(0.5); } else { expect(share).toBeGreaterThan(0.75); expect(share).toBeLessThan(0.9); }
+  if (width >= 768) { expect(share).toBeGreaterThan(0.44); expect(share).toBeLessThan(0.5); } else { expect(share).toBeGreaterThan(0.6); expect(share).toBeLessThan(0.9); }
+  // On a phone the row runs to the screen's edge, so the next card shows it can be swiped.
+  if (width < 768) { expect(Math.round(t!.x)).toBe(0); expect(Math.round(t!.x + t!.width)).toBe(width); }
 
-  // Arrows: back is off at the start; forward moves by one card; forward goes off at the end.
-  const back = latest.getByRole("button", { name: "Previous news" });
-  const forward = latest.getByRole("button", { name: "More news" });
-  await expect(back).toBeDisabled();
-  await expect(forward).toBeEnabled();
-  for (const b of [back, forward]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await forward.click();
-  await expect.poll(() => track.evaluate((el) => Math.round(el.scrollLeft))).toBeGreaterThan(c!.width * 0.9);
-  await expect(back).toBeEnabled();
-  // Wait for the row to stop moving before reading a button: it switches off as the row reaches its end.
+  // No arrow buttons. Dots say where the row is and move it; each is big enough to tap.
+  await expect(latest.getByRole("button", { name: /Previous news|More news/ })).toHaveCount(0);
+  const dots = latest.getByRole("group", { name: "Choose a news card" }).getByRole("button");
+  const stops = await dots.count();
+  expect(stops).toBe(width >= 768 ? 3 : 4);
+  await expect(dots.first()).toHaveAttribute("aria-current", "true");
+  for (const d of await dots.all()) expect((await d.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // More than three cards: it moves on by itself, and starts again after the last one.
+  await expect(latest.locator("[data-news]")).toHaveAttribute("data-loops", "yes");
+  await page.mouse.move(2, 2); // not resting on the row, which would make it wait
+  await expect.poll(() => track.evaluate((el) => Math.round(el.scrollLeft)), { timeout: 9000 }).toBeGreaterThan(c!.width * 0.9);
+  await expect(dots.nth(1)).toHaveAttribute("aria-current", "true");
+
+  // Choosing a dot goes there and stops the automatic movement.
   const settle = async () => { let before = -1; for (let i = 0; i < 25; i++) { const x = await track.evaluate((el) => Math.round(el.scrollLeft)); if (x === before) return; before = x; await page.waitForTimeout(120); } };
-  for (let i = 0; i < 4; i++) { await settle(); if (await forward.isEnabled()) await forward.click(); }
+  await dots.last().click();
+  await expect(dots.last()).toHaveAttribute("aria-current", "true");
+  await expect(latest.locator("[data-news]")).toHaveAttribute("data-loops", "no");
   await settle();
-  await expect(forward).toBeDisabled();
-  // The last card is now fully inside the row (sideways; the page itself may have it below the fold).
   const [row, last] = await Promise.all([track.boundingBox(), cards.last().boundingBox()]);
   expect(last!.x).toBeGreaterThanOrEqual(row!.x - 1);
   expect(last!.x + last!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
-  for (let i = 0; i < 4; i++) { await settle(); if (await back.isEnabled()) await back.click(); }
-  await settle();
-  await expect(back).toBeDisabled();
+  const parked = await track.evaluate((el) => Math.round(el.scrollLeft));
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(5600);
+  expect(await track.evaluate((el) => Math.round(el.scrollLeft))).toBe(parked);
+  await dots.first().click();
+  await expect(dots.first()).toHaveAttribute("aria-current", "true");
+  await expect.poll(() => track.evaluate((el) => Math.round(el.scrollLeft))).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await latest.getByRole("link", { name: /Read full story/ }).click();
@@ -397,4 +419,21 @@ test("article page: one share bar, one column, and it opens at the top", async (
   await page.goForward();
   await expect(page).toHaveURL(/\/blog\/senda-stellar-instaward$/);
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeGreaterThan(300);
+});
+
+test("News row stays still for people who asked for less motion", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  if ((await page.locator("#latest").count()) === 0) { await ctx.close(); test.skip(true, "articles are hidden for now"); }
+  const track = page.locator("#latest [data-news] ul");
+  await track.scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(6200);
+  expect(await track.evaluate((el) => Math.round(el.scrollLeft))).toBe(0);
+  // The dots still work, without a sliding animation.
+  const dots = page.locator("#latest").getByRole("group", { name: "Choose a news card" }).getByRole("button");
+  await dots.nth(1).click();
+  await expect(dots.nth(1)).toHaveAttribute("aria-current", "true");
+  await ctx.close();
 });
