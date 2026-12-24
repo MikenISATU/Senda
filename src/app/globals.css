@@ -127,7 +127,9 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 .icon-btn { @apply inline-flex size-11 items-center justify-center rounded-2xl bg-white text-ink ring-1 ring-line transition-colors hover:ring-cobalt; }
 /* News row: the cover grows a touch and the card lifts when pointed at. */
 .news-cover { transition: transform .5s cubic-bezier(.2,.7,.2,1); }
-.news-card { transition: transform .3s ease, box-shadow .3s ease; }
+/* The row clips whatever leaves it, so a card's shadow is kept short enough to fit inside the row's own padding.
+   A longer shadow would be cut off in a straight line under and beside the cards. */
+.news-card { box-shadow: 0 0 0 1.5px var(--color-line), 0 16px 28px -20px rgba(16, 27, 45, 0.34); transition: transform .3s ease, box-shadow .3s ease; }
 @media (hover: hover) { .news-card:hover { transform: translateY(-4px); } .news-card:hover .news-cover { transform: scale(1.035); } }
 @media (prefers-reduced-motion: reduce) { .news-cover, .news-card { transition: none; } .news-card:hover, .news-card:hover .news-cover { transform: none; } }
 .no-scrollbar { scrollbar-width: none; }

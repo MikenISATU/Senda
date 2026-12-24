@@ -37,11 +37,13 @@ export const OUTSIDE_NEWS: OutsideNews[] = [
     id: "buildonstellar-post",
     source: "Build on Stellar",
     kind: "Post",
-    title: "From Build on Stellar on X",
-    summary: "A post shared by @BuildOnStellar, the builders' account for the Stellar network.",
+    title: "Stellar 2026: Unwrapped",
+    summary: "Stellar's year-end live show on X, YouTube and LinkedIn, 22 December 2026. Shared by @BuildOnStellar.",
     url: "https://x.com/BuildOnStellar/status/2133314305047269720",
     host: "x.com",
     tone: "ink",
+    // The show's own announcement picture, supplied by the team.
+    cover: { webp: "/news/stellar-2026-unwrapped.webp", fallback: "/news/stellar-2026-unwrapped.jpg", width: 1400, height: 797 },
   },
   {
     id: "stellar-2026-in-review",

@@ -94,7 +94,7 @@ export function NewsScroller({ label, count, children }: { label: string; count:
       onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") setAuto(false); }}
     >
       {/* Focusable so the keyboard's arrow keys can move it. On a phone it runs to the screen's edge, so the next card peeks in. */}
-      <ul ref={track} tabIndex={0} aria-label={label} className="news-track no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-5 pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cobalt md:-mx-2 md:gap-5 md:scroll-px-2 md:px-2 md:pb-6">
+      <ul ref={track} tabIndex={0} aria-label={label} className="news-track no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-8 pt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cobalt md:-mx-4 md:gap-5 md:scroll-px-4 md:px-4">
         {children}
       </ul>
       {stops > 1 && (

@@ -14,7 +14,9 @@ export function ArticleCover({ article, priority = false, className = "" }: { ar
   );
 }
 
-const CARD = "news-card flex h-full flex-col overflow-hidden rounded-[1.6rem] bg-white card-lift";
+// "w-full" matters: the slot is a flex box, so without it a card with little text would only be as wide as its words
+// and leave a gap beside it. Every card fills its slot, whatever it says.
+const CARD = "news-card flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[1.6rem] bg-white";
 // "relative" keeps hidden screen-reader text inside its card. Without it that text sits outside the
 // row's scrolling box and makes the whole page scroll sideways.
 const SLOT = "relative flex shrink-0 basis-[84%] snap-start min-[480px]:basis-[72%] md:basis-[calc(50%-0.625rem)]";

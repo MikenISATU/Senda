@@ -206,7 +206,19 @@ test("News row: Senda's article first, outside news beside it, moving on by itse
     expect(got.status()).toBe(200);
     expect(got.headers()["content-type"]).toContain(type);
   }
-  await expect(cards.nth(2).locator("img")).toHaveCount(0);
+
+  await expect(cards.nth(2).locator("img")).toHaveAttribute("src", "/news/stellar-2026-unwrapped.jpg");
+  expect((await page.request.get("/news/stellar-2026-unwrapped.webp")).status()).toBe(200);
+  await expect(cards.nth(3).locator("img")).toHaveCount(0);
+
+  // Every card fills its place in the row and all four are the same size, however little a card says.
+  const sizes = await cards.evaluateAll((els) => els.map((li) => { const card = li.querySelector("article")!.getBoundingClientRect(); const slot = li.getBoundingClientRect(); return { card: [Math.round(card.width), Math.round(card.height)], slot: [Math.round(slot.width), Math.round(slot.height)] }; }));
+  for (const s of sizes) { expect(s.card).toEqual(s.slot); expect(s.card).toEqual(sizes[0].card); }
+  // A card's shadow fits inside the row, so it is never cut off in a straight line.
+  const room = await latest.locator("[data-news] ul").evaluate((ul) => { const cs = getComputedStyle(ul); const shadow = getComputedStyle(ul.querySelector("article")!).boxShadow; return { below: parseFloat(cs.paddingBottom), side: parseFloat(cs.paddingLeft), shadow }; });
+  const reach = [...room.shadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => ({ y: Number(m[2]), blur: Number(m[3]), spread: Number(m[4]) }));
+  expect(reach.length).toBeGreaterThan(0);
+  for (const r of reach) { expect(r.y + r.blur + r.spread).toBeLessThanOrEqual(room.below); expect(r.blur + r.spread).toBeLessThanOrEqual(room.side); }
 
   // Two cards across from tablet width up, one (with the next peeking in) on a phone.
   const width = page.viewportSize()!.width;
