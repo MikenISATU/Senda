@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["shared", "job_escrow", "fee_splitter", "usdc_earn_vault"]
+members = ["shared", "job_escrow", "fee_splitter", "usdc_earn_vault", "creator_pay", "handle_registry"]
 
 [workspace.package]
 version = "0.1.0"

@@ -44,17 +44,33 @@ The deploy script: refuses non-testnet networks > runs `cargo test` (stops on fa
 |---|---|---|
 | fee_splitter | `CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J` | 2026-11-14 |
 | job_escrow | `CAPHY7BPH7T374NWFHZSSYEU24URTGREWW7XNSPENKALSPUJFIFVDUUN` | 2026-10-24 |
+| creator_pay (not used by the app yet) | `CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` | 2026-12-22 |
+| handle_registry (not used by the app yet) | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
 | usdc_earn_vault (not live in the app) | `CCHVH2MXKFSKC5WCWMGL3GGMPKA37UZTCJTUSLQMJDOKDFD6AOXURV67` | 2026-10-24 |
 
 Platform wallets (testnet):
 
 | Wallet | Address | Secret |
 |---|---|---|
-| Deployer: admin of all three contracts, escrow guardian and mediator | `GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX` | `secrets/testnet-deployer.secret` (git-ignored) |
+| Deployer: admin of all five contracts, escrow guardian and mediator | `GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX` | `secrets/testnet-deployer.secret` (git-ignored) |
 | Treasury: 80% of every fee; also the faucet wallet | `GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO` | `secrets/faucet-treasury.secret`; also `FAUCET_TREASURY_SECRET` in `.env.local` |
 | Community: 20% of every fee | `GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5` | `secrets/community-wallet.secret` |
 
-All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault) and `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed).
+All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) and `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, handle registry).
+
+`creator_pay` and `handle_registry` were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in either contract. Their admin is the deployer wallet above.
+
+## creator_pay and handle_registry
+
+```bash
+node ops/deployer/scripts/deploy-creators-testnet.mjs   # tests, build, deploy both, read back, write a manifest
+node ops/deployer/scripts/prove-creators-testnet.mjs    # live checks with throw-away accounts, recorded in the manifest
+node ops/deployer/scripts/check-wasm-hashes.mjs         # built wasm == the hashes in the manifests (also run by CI)
+```
+
+The deploy script points `creator_pay` at the fee splitter in the newest manifest (or `SOROBAN_FEE_SPLITTER_CONTRACT_ID`) and checks that it answers before deploying. Set `CONTRACT_ADMIN_ADDRESS` (a public G... address) to give the admin role to a wallet other than the one that deploys. `HANDLE_RESERVED` is a comma-separated list of names nobody may claim; the default is the app's reserved usernames plus Senda's own names.
+
+The proof script lists a 10 XLM post shared 50 / 30 / 20, buys it and checks every balance; lists and buys a post shared between five people; then claims a handle, resolves it, and checks that a second claim and a claim for `senda` are refused. Every account it uses is made on the spot and funded by Friendbot.
 
 Testnet rent is currently high: uploading the 18.8 KB escrow code cost about 235 test XLM, so keep the deployer funded (Friendbot) before redeploying.
 
@@ -77,6 +93,23 @@ Testnet rent is currently high: uploading the 18.8 KB escrow code cost about 235
 | guardian | pause **new funding** | stop refunds, approvals or dispute exits; move funds |
 | mediator (snapshotted per job at funding) | split a **disputed** job between client and freelancer | pay itself or anyone else; act on jobs funded under a previous mediator |
 | anyone | trigger refund after deadline (funds go to the client); the fallback for a dispute ignored 30 days (freelancer paid if proof was pending, else client refunded) | anything else |
+
+## Roles and permissions (creator_pay)
+
+| Role | Can | Cannot |
+|---|---|---|
+| admin | two-step admin handover; propose/execute upgrade after a 7-day timelock | change a post, a price, a split or the fee splitter address; touch a payment; give or remove access |
+| creator | list a post with its price and splits; stop or restart its sale | change the price or splits afterwards; remove access someone bought |
+| buyer | buy a post once, paying exactly its price | be charged twice; be charged by anyone else's signature |
+| anyone | read a post and who has access; extend a record's storage time (`keep_alive`) | anything else |
+
+## Roles and permissions (handle_registry)
+
+| Role | Can | Cannot |
+|---|---|---|
+| admin | reserve or free names nobody owns; two-step admin handover; propose/execute upgrade after a 7-day timelock | take, move, release or re-point a handle someone owns |
+| owner | point the handle at another address (`update`); `transfer` it (the new owner signs too); `release` it | own a second handle |
+| anyone | claim a free, valid handle for themselves; `resolve`; extend a record's storage time (`keep_alive`) | claim for someone else; claim a reserved, taken or just-released handle |
 
 On mainnet, admin should be a multisig account (e.g. 2-of-3 on hardware wallets), with guardian and mediator as separate keys.
 
