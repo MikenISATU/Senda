@@ -179,14 +179,55 @@ test("Latest from Senda: when hidden, nothing of it is public", async ({ page, r
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("Latest from Senda shows one article and opens its own page", async ({ page }) => {
+test("News row: Senda's article first, outside news beside it, and arrows that move one card", async ({ page }) => {
   test.skip(!(await articlesShown(page)), "articles are hidden for now");
   const latest = page.locator("#latest");
-  await expect(latest.getByRole("heading", { level: 3 })).toContainText("Senda's Journey to Stellar");
-  await expect(latest.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
-  // One feature only: no carousel controls, no "view all".
-  await expect(latest.getByRole("button")).toHaveCount(0);
+  const cards = latest.locator("[data-news] ul > li");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first().getByRole("heading", { level: 3 })).toContainText("Senda's Journey to Stellar");
+  await expect(cards.first().locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
   await expect(latest.getByText(/view all/i)).toHaveCount(0);
+
+  // Outside news opens in a new tab at the publisher's own address, and says so.
+  for (const host of ["risein.com", "x.com", "stellar.org"]) {
+    const link = latest.getByRole("link", { name: new RegExp(`^Read on ${host.replace(".", "\\.")}`) });
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    await expect(link).toHaveAttribute("href", new RegExp(`^https://(www\\.)?${host.replace(".", "\\.")}/`));
+    await expect(link).toHaveAccessibleName(/opens in a new tab/);
+  }
+
+  // Two cards across from tablet width up, one (with the next peeking in) on a phone.
+  const width = page.viewportSize()!.width;
+  const track = latest.locator("[data-news] ul");
+  await track.scrollIntoViewIfNeeded();
+  const [t, c] = await Promise.all([track.boundingBox(), cards.first().boundingBox()]);
+  const share = c!.width / t!.width;
+  if (width >= 640) { expect(share).toBeGreaterThan(0.44); expect(share).toBeLessThan(0.5); } else { expect(share).toBeGreaterThan(0.75); expect(share).toBeLessThan(0.9); }
+
+  // Arrows: back is off at the start; forward moves by one card; forward goes off at the end.
+  const back = latest.getByRole("button", { name: "Previous news" });
+  const forward = latest.getByRole("button", { name: "More news" });
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeEnabled();
+  for (const b of [back, forward]) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await forward.click();
+  await expect.poll(() => track.evaluate((el) => Math.round(el.scrollLeft))).toBeGreaterThan(c!.width * 0.9);
+  await expect(back).toBeEnabled();
+  // Wait for the row to stop moving before reading a button: it switches off as the row reaches its end.
+  const settle = async () => { let before = -1; for (let i = 0; i < 25; i++) { const x = await track.evaluate((el) => Math.round(el.scrollLeft)); if (x === before) return; before = x; await page.waitForTimeout(120); } };
+  for (let i = 0; i < 4; i++) { await settle(); if (await forward.isEnabled()) await forward.click(); }
+  await settle();
+  await expect(forward).toBeDisabled();
+  // The last card is now fully inside the row (sideways; the page itself may have it below the fold).
+  const [row, last] = await Promise.all([track.boundingBox(), cards.last().boundingBox()]);
+  expect(last!.x).toBeGreaterThanOrEqual(row!.x - 1);
+  expect(last!.x + last!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
+  for (let i = 0; i < 4; i++) { await settle(); if (await back.isEnabled()) await back.click(); }
+  await settle();
+  await expect(back).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
   await latest.getByRole("link", { name: /Read full story/ }).click();
   await expect(page).toHaveURL(/\/blog\/senda-stellar-instaward$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("From a Startup Idea to First Place");

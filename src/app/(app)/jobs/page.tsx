@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { PageHeader } from "@/components/app/AppShell";
+import { CATEGORY_CHIP } from "@/components/app/JobDetails";
+import { categoryLabels } from "@/lib/job-details";
 import { Amount, Avatar, Empty, timeAgo } from "@/components/ui/bits";
 import { STATUS_LABEL } from "@/lib/client/jobs";
 import { useSession } from "@/lib/client/session";
 import type { PublicProfile } from "@/lib/client/types";
 
-type J = { id: string; title: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; created_at: string; client: PublicProfile; freelancer: PublicProfile | null; client_id: string };
+type J = { id: string; title: string; role: string | null; budget: string; agreed_amount: string | null; asset: string; deadline: string; status: string; created_at: string; client: PublicProfile; freelancer: PublicProfile | null; client_id: string; categories?: string[] | null };
 
 export default function JobsPage() {
   const { api, profile, config } = useSession();
@@ -33,6 +35,11 @@ export default function JobsPage() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="font-display text-lg font-semibold">{j.title}</p>
+                    {categoryLabels(j.categories ?? []).length > 0 && (
+                      <ul aria-label="Categories" className="mb-1 mt-1.5 flex flex-wrap gap-1.5" data-job-categories>
+                        {categoryLabels(j.categories ?? []).map((c) => <li key={c} className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-[13px] font-semibold ${CATEGORY_CHIP}`}>{c}</li>)}
+                      </ul>
+                    )}
                     <p className="mt-0.5 flex items-center gap-2 text-sm text-slate"><Avatar src={j.client.avatar_url} name={j.client.username} size={20} /> @{j.client.username}{j.role ? `, ${j.role}` : ""}, posted {timeAgo(j.created_at)} ago</p>
                   </div>
                   <p className="shrink-0 text-right font-display text-lg font-semibold"><Amount value={j.agreed_amount ?? j.budget} asset={j.asset} /></p>

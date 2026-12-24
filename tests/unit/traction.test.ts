@@ -32,7 +32,7 @@ const good = { profiles: { count: 12, error: null }, tx_intents: { count: 40, er
 describe("landing page counts", () => {
   it("counts only what really happened, and asks for counts, never rows", async () => {
     const { client, calls } = fake(good);
-    expect(await countTraction(client)).toEqual({ users: 12, payments: 40, tips: 9, jobsPaid: 3 });
+    expect(await countTraction(client)).toEqual({ users: 12, payments: 40, tips: 9, jobs: 3 });
     const by = Object.fromEntries(calls.map((c) => [c.table, c.filters]));
     for (const f of Object.values(by)) expect(f[0]).toBe("select:id:exact:true");
     // Users: finished sign-up, not banned.
@@ -41,7 +41,9 @@ describe("landing page counts", () => {
     expect(by.tx_intents).toEqual(expect.arrayContaining(["eq:status:confirmed", "in:kind:payment|tip|purchase"]));
     expect(PAYMENT_KINDS).toEqual(["payment", "tip", "purchase"]);
     expect(by.tips).toContain("eq:status:confirmed");
-    expect(by.jobs).toContain("eq:status:PAID");
+    // Jobs: every job except the ones that were cancelled or refunded. Open, under way and paid all count.
+    expect(by.jobs).toContain("not:status:in:(CANCELLED,REFUNDED)");
+    expect(by.jobs.some((f) => f.startsWith("eq:status"))).toBe(false);
     expect(calls).toHaveLength(4);
   });
 
@@ -53,11 +55,11 @@ describe("landing page counts", () => {
   });
 
   it("writes the four lines in order, with the right word for one and for many", () => {
-    const many = tractionLines({ users: 248, payments: 1320, tips: 412, jobsPaid: 37 });
-    expect(many.map((l) => `${formatCount(l.value)} ${l.word}`)).toEqual(["248 users.", "1,320 payments.", "412 tips.", "37 jobs paid."]);
-    const one = tractionLines({ users: 1, payments: 1, tips: 1, jobsPaid: 1 });
-    expect(one.map((l) => `${l.value} ${l.word}`)).toEqual(["1 user.", "1 payment.", "1 tip.", "1 job paid."]);
-    const none = tractionLines({ users: 5, payments: 0, tips: 0, jobsPaid: 0 });
-    expect(none.map((l) => `${l.value} ${l.word}`)).toEqual(["5 users.", "0 payments.", "0 tips.", "0 jobs paid."]);
+    const many = tractionLines({ users: 248, payments: 1320, tips: 412, jobs: 37 });
+    expect(many.map((l) => `${formatCount(l.value)} ${l.word}`)).toEqual(["248 users.", "1,320 payments.", "412 tips.", "37 jobs."]);
+    const one = tractionLines({ users: 1, payments: 1, tips: 1, jobs: 1 });
+    expect(one.map((l) => `${l.value} ${l.word}`)).toEqual(["1 user.", "1 payment.", "1 tip.", "1 job."]);
+    const none = tractionLines({ users: 5, payments: 0, tips: 0, jobs: 0 });
+    expect(none.map((l) => `${l.value} ${l.word}`)).toEqual(["5 users.", "0 payments.", "0 tips.", "0 jobs."]);
   });
 });

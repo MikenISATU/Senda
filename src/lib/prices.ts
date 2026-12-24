@@ -70,6 +70,17 @@ export function gapPercent(offeredRate: number, market: number): number {
 /** A swap this much worse than the market price gets a clear warning. */
 export const SWAP_WARN_BELOW_MARKET_PERCENT = 3;
 
+/**
+ * Everything in a wallet as one amount: dollars (USDC) and XLM together at the market price.
+ * Null while the balances or the price are not known, so a partial total is never shown.
+ */
+export function walletTotal(sheet: PriceSheet | null | undefined, balances: { xlm: string; usdc: string | null } | null | undefined, currency = "USD"): number | null {
+  if (!balances) return null;
+  const usdc = valueIn(sheet, "USDC", balances.usdc ?? "0", currency);
+  const xlm = valueIn(sheet, "XLM", balances.xlm, currency);
+  return usdc !== null && xlm !== null ? usdc + xlm : null;
+}
+
 export function formatFiat(value: number, currency: string): string {
   try {
     return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: value !== 0 && Math.abs(value) < 1 ? 4 : 2 }).format(value);

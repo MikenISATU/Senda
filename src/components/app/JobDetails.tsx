@@ -80,6 +80,42 @@ function Picker({ id, legend, hint, items, picked, max, onToggle }: { id: string
   );
 }
 
+/**
+ * "Available positions": a number and what to call them, or Unlimited.
+ * A field of its own so the form can place it before the budget.
+ */
+export function PositionsField({ value, onChange }: { value: DetailsDraft; onChange: (next: DetailsDraft) => void }) {
+  const problem = countProblem(value);
+  const preview = positionsLabel(detailsFrom(value).positions?.unit, detailsFrom(value).positions?.count);
+  return (
+    <div role="group" aria-labelledby="pos-h" data-section="positions">
+      <p id="pos-h" className="label">Available positions</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="w-28">
+          <label className="sr-only" htmlFor="pos-n">Number</label>
+          <input id="pos-n" className="field tabular" inputMode="numeric" placeholder="e.g. 2" value={value.unlimited ? "" : value.count} disabled={value.unlimited} aria-invalid={!!problem} aria-describedby="pos-help"
+            onChange={(e) => onChange({ ...value, count: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) })} />
+        </div>
+        <div role="radiogroup" aria-label="Called" className="inline-grid grid-cols-3 gap-1 rounded-full bg-cloud p-1">
+          {POSITION_UNITS.map((u) => (
+            <label key={u.key} className={`min-h-10 cursor-pointer rounded-full px-3.5 text-center text-sm font-semibold leading-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cobalt ${value.unit === u.key ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-slate hover:text-ink"}`}>
+              <input type="radio" name="pos-unit" value={u.key} checked={value.unit === u.key} onChange={() => onChange({ ...value, unit: u.key })} className="sr-only" />
+              {u.many}
+            </label>
+          ))}
+        </div>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" className="size-5 accent-[var(--color-cobalt)]" checked={value.unlimited} onChange={(e) => onChange({ ...value, unlimited: e.target.checked })} />
+          Unlimited
+        </label>
+      </div>
+      <p id="pos-help" className={`hint ${problem ? "text-danger" : ""}`} role={problem ? "alert" : undefined}>
+        {problem ?? (preview ? <>Shows as <b className="text-ink">{preview}</b>. Each job is paid to one person for now, so post again for the next one.</> : "Leave the number empty to leave this out.")}
+      </p>
+    </div>
+  );
+}
+
 /** Level, categories, skills and number of positions. Used when posting a job and when editing one. */
 export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onChange: (next: DetailsDraft) => void }) {
   const toggle = (field: "categories" | "skills", max: number) => (key: string) => {
@@ -87,8 +123,6 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
     const next = cur.includes(key) ? cur.filter((k) => k !== key) : cur.length < max ? [...cur, key] : cur;
     onChange({ ...value, [field]: next });
   };
-  const problem = countProblem(value);
-  const preview = positionsLabel(detailsFrom(value).positions?.unit, detailsFrom(value).positions?.count);
   return (
     <div className="divide-y divide-line rounded-2xl border border-line bg-cloud/50 px-4 py-3 lg:px-5">
       <Section id="level" title="Job level" summary={levelLabel(value.level) ?? "Not set"}>
@@ -104,33 +138,12 @@ export function JobDetailsFields({ value, onChange }: { value: DetailsDraft; onC
       <Picker id="category" legend="Job categories" hint={`Pick up to ${MAX_CATEGORIES}.`} items={JOB_CATEGORIES} picked={value.categories} max={MAX_CATEGORIES} onToggle={toggle("categories", MAX_CATEGORIES)} />
       <Picker id="skill" legend="Job tags and skills" hint={`Pick up to ${MAX_SKILLS}.`} items={JOB_SKILLS} picked={value.skills} max={MAX_SKILLS} onToggle={toggle("skills", MAX_SKILLS)} />
 
-      <Section id="positions" title="Available positions" summary={problem ?? preview ?? "Not set"} warn={!!problem}>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-28">
-            <label className="sr-only" htmlFor="pos-n">Number</label>
-            <input id="pos-n" className="field tabular" inputMode="numeric" placeholder="e.g. 2" value={value.unlimited ? "" : value.count} disabled={value.unlimited} aria-invalid={!!problem} aria-describedby="pos-help"
-              onChange={(e) => onChange({ ...value, count: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) })} />
-          </div>
-          <div role="radiogroup" aria-label="Called" className="inline-grid grid-cols-3 gap-1 rounded-full bg-cloud p-1">
-            {POSITION_UNITS.map((u) => (
-              <label key={u.key} className={`min-h-10 cursor-pointer rounded-full px-3.5 text-center text-sm font-semibold leading-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cobalt ${value.unit === u.key ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-slate hover:text-ink"}`}>
-                <input type="radio" name="pos-unit" value={u.key} checked={value.unit === u.key} onChange={() => onChange({ ...value, unit: u.key })} className="sr-only" />
-                {u.many}
-              </label>
-            ))}
-          </div>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" className="size-5 accent-[var(--color-cobalt)]" checked={value.unlimited} onChange={(e) => onChange({ ...value, unlimited: e.target.checked })} />
-            Unlimited
-          </label>
-        </div>
-        <p id="pos-help" className={`hint ${problem ? "text-danger" : ""}`} role={problem ? "alert" : undefined}>
-          {problem ?? (preview ? <>Shows as <b className="text-ink">{preview}</b>. Each job is paid to one person for now, so post again for the next one.</> : "Leave the number empty to leave this out.")}
-        </p>
-      </Section>
     </div>
   );
 }
+
+/** Job categories stand out: the wallet card's deep blue with white text. */
+export const CATEGORY_CHIP = "category-chip";
 
 /** Level, positions, categories and skills, shown under a job's title. Renders nothing when none are set. */
 export function JobBadges({ details, className = "" }: { details: JobDetails; className?: string }) {
@@ -150,7 +163,7 @@ export function JobBadges({ details, className = "" }: { details: JobDetails; cl
       )}
       {categories.length > 0 && (
         <ul aria-label="Categories" className="flex flex-wrap gap-1.5">
-          {categories.map((c) => <li key={c} className={`${pill} bg-cobalt-soft text-cobalt-deep`}>{c}</li>)}
+          {categories.map((c) => <li key={c} className={`${pill} ${CATEGORY_CHIP}`}>{c}</li>)}
         </ul>
       )}
       {skills.length > 0 && (

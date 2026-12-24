@@ -1,0 +1,83 @@
+/**
+ * Rules for the Week 1 test page, shared by the screen and the server.
+ * They mirror the two contracts so a mistake is caught before anything is signed:
+ *   handle_registry: a handle is 3 to 20 characters of a-z, 0-9 and "_"
+ *   creator_pay:     1 to 5 co-creators, each with a share above 0, no one twice, shares totalling 100%
+ */
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 20;
+export const MAX_CREATORS = 5;
+export const BPS_TOTAL = 10_000;
+
+/** Tidies what was typed into the form a handle is stored in: no "@", no spaces, lower case. */
+export const tidyHandle = (typed: string) => typed.trim().replace(/^@/, "").toLowerCase();
+
+/** The problem with a handle, in plain words, or null when it follows the contract's rule. */
+export function handleProblem(typed: string): string | null {
+  const h = tidyHandle(typed);
+  if (h.length < HANDLE_MIN) return `Use at least ${HANDLE_MIN} characters.`;
+  if (h.length > HANDLE_MAX) return `Use ${HANDLE_MAX} characters or fewer.`;
+  if (!/^[a-z0-9_]+$/.test(h)) return "Use only letters, numbers and the underscore.";
+  return null;
+}
+
+export type ShareInput = { username: string; percent: string };
+
+/** "12.5" percent is 1250 basis points. Up to two decimals; anything else is null. */
+export function percentToBps(percent: string): number | null {
+  const t = percent.trim();
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
+  const [whole, part = ""] = t.split(".");
+  return Number(whole) * 100 + Number(part.padEnd(2, "0"));
+}
+
+/** The problem with a list of shares, or null. Names are compared without "@" and without regard to case. */
+export function sharesProblem(shares: ShareInput[]): string | null {
+  if (shares.length < 1) return "Add at least one person to be paid.";
+  if (shares.length > MAX_CREATORS) return `A post can be shared between ${MAX_CREATORS} people at most.`;
+  const names = shares.map((s) => tidyHandle(s.username));
+  if (names.some((n) => !n)) return "Every share needs a username.";
+  if (new Set(names).size !== names.length) return "Each person can appear only once.";
+  const bps = shares.map((s) => percentToBps(s.percent));
+  if (bps.some((b) => b === null || b <= 0)) return "Every share needs a percentage above 0, with two decimals at most.";
+  const total = (bps as number[]).reduce((a, b) => a + b, 0);
+  if (total !== BPS_TOTAL) return `The shares add up to ${(total / 100).toString()}%. They must add up to 100%.`;
+  return null;
+}
+
+/**
+ * Each person's part of the price, in the smallest unit, worked out the way the contract does:
+ * everyone but the last gets price x share, rounded down; the last gets whatever is left.
+ */
+export function partsOf(price: bigint, bps: number[]): bigint[] {
+  let left = price;
+  return bps.map((b, i) => {
+    const part = i === bps.length - 1 ? left : (price * BigInt(b)) / BigInt(BPS_TOTAL);
+    left -= part;
+    return part;
+  });
+}
+
+export type Week1State = {
+  enabled: boolean;
+  /** Why the page is off, when it is. */
+  reason?: string;
+  network?: string;
+  contracts?: { handleRegistry: string; creatorPay: string };
+  explorer?: string;
+  me?: { username: string; wallet: string | null; handle: string | null };
+};
+
+export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; target: string | null; ownerUsername: string | null };
+
+export type Week1Post = {
+  id: string;
+  creator: string; creatorUsername: string | null;
+  asset: string; price: string;
+  active: boolean; sold: number;
+  shares: { address: string; username: string | null; percent: string; amount: string }[];
+  /** Whether the person looking has access: creators always do, a buyer once they have paid. */
+  access: boolean;
+  /** True when the person looking is the lister or one of the people paid, so they cannot buy it. */
+  mine: boolean;
+};

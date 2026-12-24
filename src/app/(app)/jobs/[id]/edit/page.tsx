@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { PageHeader } from "@/components/app/AppShell";
 import { FiatValue } from "@/components/app/FiatValue";
-import { countProblem, type DetailsDraft, detailsFrom, draftFrom, EMPTY_DRAFT, JobDetailsFields } from "@/components/app/JobDetails";
+import { countProblem, type DetailsDraft, detailsFrom, draftFrom, EMPTY_DRAFT, JobDetailsFields, PositionsField } from "@/components/app/JobDetails";
 import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
 import { Notice } from "@/components/ui/bits";
 import { ActionError } from "@/components/ui/Dialogs";
@@ -68,6 +68,7 @@ export default function EditJob() {
           <div><label className="label" htmlFor="t">Title</label><input id="t" className="field" value={f.title} onChange={set("title")} minLength={4} maxLength={120} required /></div>
           <div><label className="label" htmlFor="r">Role</label><input id="r" className="field" value={f.role} onChange={set("role")} maxLength={60} placeholder="e.g. Illustrator, Rust developer" /></div>
           <div><label className="label" htmlFor="d">What needs doing</label><AutoGrowTextarea id="d" className="field min-h-32 py-2.5" value={f.description} onChange={set("description")} minLength={10} maxLength={5000} required /></div>
+          <PositionsField value={details} onChange={setDetails} />
           {byMilestone ? (
             <Notice tone="info">This job is paid by milestone. Its budget is the total of the milestones, so it is not changed here.</Notice>
           ) : (

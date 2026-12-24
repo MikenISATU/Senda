@@ -11,7 +11,7 @@ import { onConfirmed, onFailed } from "./effects";
 import { submitTrustless } from "./trustless";
 
 export type IntentKind =
-  | "payment" | "tip" | "purchase" | "trustline" | "escrow_fund" | "escrow_action" | "earn_supply" | "earn_withdraw" | "fee_distribute" | "milestone_escrow";
+  | "payment" | "tip" | "purchase" | "trustline" | "escrow_fund" | "escrow_action" | "earn_supply" | "earn_withdraw" | "fee_distribute" | "milestone_escrow" | "contract_test";
 export type Provider = "stellar" | "soroban";
 
 export type Summary = {

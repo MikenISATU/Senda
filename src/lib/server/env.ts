@@ -39,6 +39,10 @@ const schema = z.object({
 
   SOROBAN_JOB_ESCROW_CONTRACT_ID: optional,
   SOROBAN_FEE_SPLITTER_CONTRACT_ID: optional,
+  // Week 1 contracts. Used only by the Week 1 test page, which is off unless WEEK1_TEST_ENABLED=true.
+  SOROBAN_HANDLE_REGISTRY_CONTRACT_ID: optional,
+  SOROBAN_CREATOR_PAY_CONTRACT_ID: optional,
+  WEEK1_TEST_ENABLED: bool(false),
   SOROBAN_USDC_EARN_VAULT_CONTRACT_ID: optional,
   SOROBAN_YIELD_STRATEGY_CONTRACT_ID: optional,
   EARN_ASSET_CONTRACT_ID: optional,

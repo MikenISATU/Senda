@@ -8,6 +8,7 @@ import { AboutScene } from "@/components/landing/AboutScene";
 import { CookieNotice, CookieSettingsButton } from "@/components/landing/CookieNotice";
 import { HeroCards } from "@/components/landing/HeroCards";
 import { LatestFeature } from "@/components/landing/LatestFeature";
+import { OUTSIDE_NEWS } from "@/content/news";
 import { MenuButton } from "@/components/landing/MenuButton";
 import { Partners } from "@/components/landing/Partners";
 import { Traction } from "@/components/landing/Traction";
@@ -280,8 +281,8 @@ export default async function Landing() {
           {latestArticle && (
             <section id="latest" aria-labelledby="latest-h" className={`${WRAP} rise scroll-mt-24 pb-16 md:pb-24`}>
               <p className={EYEBROW}>Latest from Senda</p>
-              <h2 id="latest-h" className="mt-2.5 text-4xl font-bold md:text-5xl">News from the people building it.</h2>
-              <LatestFeature article={latestArticle} />
+              <h2 id="latest-h" className="mt-2.5 text-4xl font-bold md:text-5xl">News from Senda and Stellar.</h2>
+              <LatestFeature article={latestArticle} outside={OUTSIDE_NEWS} />
             </section>
           )}
 

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app/AppShell";
 import { FiatValue } from "@/components/app/FiatValue";
-import { countProblem, type DetailsDraft, detailsFrom, EMPTY_DRAFT, JobDetailsFields } from "@/components/app/JobDetails";
+import { countProblem, type DetailsDraft, detailsFrom, EMPTY_DRAFT, JobDetailsFields, PositionsField } from "@/components/app/JobDetails";
 import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
 import { useSession } from "@/lib/client/session";
 
@@ -86,6 +86,8 @@ export default function NewJob() {
             ))}
           </div>
         </fieldset>
+
+        <PositionsField value={details} onChange={setDetails} />
 
         {byMilestone ? (
           <div>

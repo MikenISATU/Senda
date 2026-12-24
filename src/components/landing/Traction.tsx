@@ -22,7 +22,7 @@ const TAB_ICONS = [
 ];
 
 /**
- * "N users. N payments. N tips. N jobs paid." with a phone showing the feed.
+ * "N users. N payments. N tips. N jobs." with a phone showing the feed.
  * The numbers are real counts passed in from the server. They count up when the
  * section comes into view, and the lines light up in turn. With reduced motion
  * everything is shown still, at its final value.

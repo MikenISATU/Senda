@@ -1,6 +1,7 @@
 "use client";
 
 import { useExportWallet } from "@privy-io/react-auth/extended-chains";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/app/AppShell";
 import { ThemePicker } from "@/components/app/ThemeToggle";
@@ -52,7 +53,7 @@ export default function SettingsPage() {
 
       <section className="sheet mt-4 space-y-3 p-5" aria-labelledby="wal">
         <h2 id="wal" className="text-lg font-semibold">Wallet</h2>
-        <p className="tabular break-all text-sm">{s.wallet}</p>
+        <WalletAddress address={s.wallet} />
         <p className="text-sm text-slate">Only you can approve payments from this wallet. You can export your key to use the same wallet in another app.</p>
         <button className="btn-outline" onClick={() => s.wallet && exportWallet({ address: s.wallet })}>Export private key</button>
       </section>
@@ -60,6 +61,21 @@ export default function SettingsPage() {
       <section className="mt-4 p-1">
         <button className="btn-ghost text-danger" onClick={() => s.logout().then(() => (location.href = "/"))}>Sign out</button>
       </section>
+    </div>
+  );
+}
+
+/** The wallet address, short by default. The eye button shows or hides the whole of it. */
+function WalletAddress({ address }: { address: string | null | undefined }) {
+  const [shown, setShown] = useState(false);
+  if (!address) return null;
+  const short = `${address.slice(0, 5)}...${address.slice(-5)}`;
+  return (
+    <div className="flex items-center gap-1" data-wallet-address>
+      <p className="tabular min-w-0 break-all text-sm" aria-live="polite">{shown ? address : <><span aria-hidden>{short}</span><span className="sr-only">Wallet address hidden. It starts with {address.slice(0, 5)} and ends with {address.slice(-5)}.</span></>}</p>
+      <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown} aria-label={shown ? "Hide full wallet address" : "Show full wallet address"} className="tap grid size-11 shrink-0 place-items-center rounded-full text-slate hover:bg-cloud hover:text-ink">
+        {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+      </button>
     </div>
   );
 }

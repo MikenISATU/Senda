@@ -16,12 +16,16 @@ export type CountClient = { from(table: string): { select(columns: string, optio
 /** Money that people sent each other: sends, tips and post purchases. Job money is counted under jobs. */
 export const PAYMENT_KINDS = ["payment", "tip", "purchase"] as const;
 
+/** Jobs that came to nothing are not counted as jobs. */
+export const JOBS_NOT_COUNTED = ["CANCELLED", "REFUNDED"] as const;
+
 /**
  * Counts what has really happened on Senda:
  *  - users: people who finished sign-up and are not banned
  *  - payments: confirmed sends, tips and post purchases
  *  - tips: confirmed tips
- *  - jobsPaid: jobs that ended paid
+ *  - jobs: every job on Senda, whether still open for applications, under way or paid;
+ *    jobs that were cancelled or refunded are left out
  * Throws if any one count cannot be read, so a partial or wrong set is never shown.
  */
 export async function countTraction(client: CountClient, signal?: AbortSignal): Promise<Traction> {
@@ -34,14 +38,14 @@ export async function countTraction(client: CountClient, signal?: AbortSignal): 
     count("profiles", (q) => q.not("onboarded_at", "is", null).eq("is_banned", false)),
     count("tx_intents", (q) => q.eq("status", "confirmed").in("kind", PAYMENT_KINDS)),
     count("tips", (q) => q.eq("status", "confirmed")),
-    count("jobs", (q) => q.eq("status", "PAID")),
+    count("jobs", (q) => q.not("status", "in", `(${JOBS_NOT_COUNTED.join(",")})`)),
   ]);
-  const [users, payments, tips, jobsPaid] = results.map((r) => {
+  const [users, payments, tips, jobs] = results.map((r) => {
     if (r.error) throw new Error(r.error.message);
     if (typeof r.count !== "number" || !Number.isInteger(r.count) || r.count < 0) throw new Error("No count returned");
     return r.count;
   });
-  return { users, payments, tips, jobsPaid };
+  return { users, payments, tips, jobs };
 }
 
 /**

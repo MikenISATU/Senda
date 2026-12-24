@@ -6,7 +6,7 @@ import { PriceSource } from "@/components/app/FiatValue";
 import { shortAddr, timeAgo } from "@/components/ui/bits";
 import { Skeleton } from "@/components/ui/Loading";
 import { useCurrency, usePrices } from "@/lib/client/prices";
-import { formatFiat, valueIn } from "@/lib/prices";
+import { formatFiat, valueIn, walletTotal } from "@/lib/prices";
 
 export type WalletData = { address: string; balances: { exists: boolean; xlm: string; usdc: string | null; xlmAvailable: string }; network: string; explorer: string };
 export type WalletAction = "send" | "receive" | "swap" | "faucet";
@@ -32,7 +32,7 @@ export function WalletCard({ data, showFaucet, onAction }: { data: WalletData | 
   const b = data?.balances;
   const usdcValue = b ? valueIn(sheet, "USDC", b.usdc ?? "0", currency) : null;
   const xlmValue = b ? valueIn(sheet, "XLM", b.xlm, currency) : null;
-  const total = usdcValue !== null && xlmValue !== null ? usdcValue + xlmValue : null;
+  const total = walletTotal(sheet, b, currency);
   const totalText = total !== null ? formatFiat(total, currency) : "";
   // Long totals (some currencies run to millions) step down in size on phones so the number never breaks across lines.
   const totalSize = totalText.length <= 10 ? "text-4xl" : totalText.length <= 14 ? "text-3xl" : "text-2xl";

@@ -418,6 +418,10 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Testnet transaction for a split purchase | ✅ Done | [`033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba`](https://stellar.expert/explorer/testnet/tx/033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba): a 10 XLM post shared 50 / 30 / 20 |
 | Testnet transaction for a handle claim | ✅ Done | [`18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a`](https://stellar.expert/explorer/testnet/tx/18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a): the handle `senda_demo` |
 
+### Trying the two contracts from the app
+
+A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, list a post whose price is shared between people, and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
+
 Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 
 ## Status and roadmap

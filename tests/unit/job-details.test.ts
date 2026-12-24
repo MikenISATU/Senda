@@ -120,3 +120,58 @@ describe("editing and rescheduling a job", () => {
     expect(deadlineProblem("not a date", now)).toMatch(/valid date/);
   });
 });
+
+import { jobHaystack, searchJobs } from "@/lib/job-search";
+import { walletTotal } from "@/lib/prices";
+
+describe("job search", () => {
+  const jobs = [
+    { id: "1", title: "Now Hiring: Community Growth Ambassadors", role: "Social Media Management", asset: "USDC", level: "entry_level", categories: ["smm", "content_creation"], skills: ["community_managers"], client: { username: "web3iloilo", display_name: "Web3 Iloilo" } },
+    { id: "2", title: "Looking for Creative Meme Makers", role: "Content Creators", asset: "USDC", level: null, categories: [], skills: ["meme_creators"], client: { username: "web3iloilo", display_name: "Web3 Iloilo" } },
+    { id: "3", title: "Beta App Testers", role: "Developers, Testers", asset: "XLM", level: "beginner", categories: ["it_jobs"], skills: ["beta_testers", "qa_testers"], client: { username: "miken", display_name: null } },
+  ];
+  const ids = (typed: string) => searchJobs(jobs, typed).map((j) => j.id);
+
+  it("returns every job, in the order given, when nothing is typed", () => {
+    expect(ids("")).toEqual(["1", "2", "3"]);
+    expect(ids("   ")).toEqual(["1", "2", "3"]);
+  });
+  it("matches the title, role, poster, level, categories and skills, whatever the letter case", () => {
+    expect(ids("meme")).toEqual(["2"]);
+    expect(ids("SOCIAL media")).toEqual(["1"]);
+    expect(ids("@miken")).toEqual(["3"]);
+    expect(ids("entry level")).toEqual(["1"]);
+    expect(ids("IT Jobs")).toEqual(["3"]);
+    expect(ids("qa testers")).toEqual(["3"]);
+    expect(ids("xlm")).toEqual(["3"]);
+  });
+  it("needs every word typed, in any order", () => {
+    expect(ids("ambassadors growth")).toEqual(["1"]);
+    expect(ids("growth robots")).toEqual([]);
+  });
+  it("puts jobs whose title matches before jobs that match elsewhere", () => {
+    // "content" is in job 1's category and job 2's role, and in neither title; "testers" is in job 3's title.
+    expect(ids("web3iloilo")).toEqual(["1", "2"]);
+    expect(searchJobs([jobs[1], jobs[2], { ...jobs[0], title: "Creative lead" }], "creative").map((j) => j.id)).toEqual(["2", "1"]);
+  });
+  it("copes with jobs that have no details", () => {
+    expect(jobHaystack({ id: "9", title: "Plain job" })).toBe("plain job");
+    expect(searchJobs([{ id: "9", title: "Plain job" }], "plain")).toHaveLength(1);
+  });
+});
+
+describe("wallet total", () => {
+  const sheet = { source: "Reflector" as const, updatedAt: "2026-12-24T00:00:00Z", stale: false, usd: { XLM: "0.1145", USDC: "1" }, fiat: { EUR: "1.08" } };
+  it("adds dollars and XLM at the market price, the way the Wallet page does", () => {
+    // The case from the report: 5.48 USDC and 10,040.28 XLM is about $1,155, not $5.47.
+    expect(walletTotal(sheet, { xlm: "10040.28", usdc: "5.48" })).toBeCloseTo(5.48 + 10040.28 * 0.1145, 6);
+    expect(walletTotal(sheet, { xlm: "0", usdc: null })).toBe(0);
+    expect(walletTotal(sheet, { xlm: "10", usdc: "5" }, "EUR")).toBeCloseTo((5 + 10 * 0.1145) / 1.08, 6);
+  });
+  it("is null until both the balances and a fresh price are known, so no partial total is shown", () => {
+    expect(walletTotal(sheet, null)).toBeNull();
+    expect(walletTotal(undefined, { xlm: "10", usdc: "5" })).toBeNull();
+    expect(walletTotal({ ...sheet, stale: true }, { xlm: "10", usdc: "5" })).toBeNull();
+    expect(walletTotal({ ...sheet, usd: { USDC: "1" } }, { xlm: "10", usdc: "5" })).toBeNull();
+  });
+});

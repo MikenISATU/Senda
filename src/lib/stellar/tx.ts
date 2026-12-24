@@ -103,7 +103,7 @@ export async function buildChangeTrustTx(source: string, asset: Asset): Promise<
  * source, Soroban uses source-account credentials, so one envelope signature
  * (from the user's Privy wallet) authorizes everything.
  */
-export async function buildContractCallTx(source: string, contractId: string, method: string, args: xdr.ScVal[]): Promise<Transaction> {
+export async function buildContractCallTx(source: string, contractId: string, method: string, args: xdr.ScVal[], explain: (rawError: string) => string = explainSimulationError): Promise<Transaction> {
   const server = sorobanRpc();
   const acct = await sourceAccount(source);
   const b = new TransactionBuilder(acct, { fee: "100000", networkPassphrase: network().passphrase })
@@ -113,7 +113,8 @@ export async function buildContractCallTx(source: string, contractId: string, me
   const tx = b.build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
-    throw new TxBuildError(explainSimulationError(sim.error), "SIMULATION_FAILED");
+    // Each contract numbers its own errors, so a caller for another contract passes its own wording.
+    throw new TxBuildError(explain(sim.error), "SIMULATION_FAILED");
   }
   return rpc.assembleTransaction(tx, sim).build();
 }

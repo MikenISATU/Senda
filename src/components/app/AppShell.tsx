@@ -11,7 +11,10 @@ import { Skeleton, Splash } from "@/components/ui/Loading";
 import { badgeText, useUnread } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
 import { Logo } from "@/components/Logo";
+import { JobSearch } from "./JobSearch";
 import { PeopleSearch } from "./PeopleSearch";
+import { useCurrency, usePrices } from "@/lib/client/prices";
+import { formatFiat, walletTotal } from "@/lib/prices";
 import { ThemeToggle } from "./ThemeToggle";
 
 export { Logo };
@@ -29,6 +32,8 @@ const MOBILE = [NAV[0], NAV[3], { href: "/home#compose", label: "Post", icon: Pl
 export function AppShell({ children }: { children: React.ReactNode }) {
   const s = useSession();
   const path = usePathname();
+  // On the Jobs pages the search box looks for jobs; everywhere else it looks for people.
+  const onJobs = path === "/jobs" || path.startsWith("/jobs/");
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -93,12 +98,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             {s.config?.network === "testnet" && <span className="hidden rounded-full bg-mint-soft px-3 py-1.5 text-xs font-bold text-mint-deep sm:inline">Test money</span>}
-            <div className="hidden w-64 lg:block xl:w-72"><PeopleSearch /></div>
-            <span className="lg:hidden"><button type="button" aria-label={searchOpen ? "Close search" : "Search people"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className="icon-btn">{searchOpen ? <X size={19} /> : <Search size={19} />}</button></span>
+            <div className="hidden w-64 lg:block xl:w-72">{onJobs ? <JobSearch /> : <PeopleSearch />}</div>
+            <span className="lg:hidden"><button type="button" aria-label={searchOpen ? "Close search" : onJobs ? "Search jobs" : "Search people"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)} className="icon-btn">{searchOpen ? <X size={19} /> : <Search size={19} />}</button></span>
             <ThemeToggle />
             <NotificationBell />
           </div>
-          {searchOpen && <div className="w-full lg:hidden"><PeopleSearch autoFocus onNavigate={() => setSearchOpen(false)} /></div>}
+          {searchOpen && <div className="w-full lg:hidden">{onJobs ? <JobSearch autoFocus onNavigate={() => setSearchOpen(false)} /> : <PeopleSearch autoFocus onNavigate={() => setSearchOpen(false)} />}</div>}
         </header>
         <main id="main" className="min-w-0 flex-1 pb-[calc(8.5rem+env(safe-area-inset-bottom))] md:pb-12">{children}</main>
       </div>
@@ -150,6 +155,10 @@ function RightRail() {
   const people = useSWR("/api/follows", (u: string) => api<Person[]>(u));
   const b = w.data?.balances;
   const onWallet = usePathname().startsWith("/wallet");
+  const sheet = usePrices();
+  const [currency] = useCurrency(sheet);
+  const total = walletTotal(sheet, b, currency);
+  const totalText = total !== null ? formatFiat(total, currency) : "";
   return (
     <aside className="sticky top-0 hidden h-dvh w-[336px] shrink-0 flex-col gap-4 overflow-y-auto px-5 py-6 xl:flex">
       {/* The Wallet page already shows the full balance, so this short version is left out there. */}
@@ -157,11 +166,17 @@ function RightRail() {
         <section aria-label="Balance" className="hero-card relative overflow-hidden rounded-[1.75rem] p-5">
           <div aria-hidden className="absolute -right-10 -top-14 size-44 rounded-full bg-snow/10 blur-2xl" />
           <div className="relative">
-            <p className="text-sm text-snow/70">Balance</p>
+            <p className="text-sm text-snow/70">{total !== null ? "Total balance" : "Balance"}</p>
             {!w.data ? <span role="status" className="mt-2 block space-y-2"><span className="sr-only">Loading your balance</span><Skeleton className="h-10 w-40 opacity-40" /><Skeleton className="h-4 w-24 opacity-40" /></span> : (
               <>
-                <p className="mt-1 font-display text-[2.6rem] font-bold leading-none tracking-tight"><span className="text-snow/60">$</span><Amount value={b?.usdc ?? "0"} decimals={2} /></p>
-                <p className="mt-2 text-sm text-snow/70"><Amount value={b?.xlm ?? "0"} decimals={2} /> XLM</p>
+                {total !== null ? (
+                  // The same sum as the Wallet page: dollars and XLM together, at the market price.
+                  <p data-side-total className={`tabular mt-1 break-words font-display font-bold leading-none tracking-tight ${totalText.length <= 9 ? "text-[2.6rem]" : totalText.length <= 12 ? "text-[2.1rem]" : "text-[1.7rem]"}`}>{totalText}</p>
+                ) : (
+                  // No market price right now, so no total is made up: the two balances are shown as they are.
+                  <p data-side-total className="mt-1 font-display text-[2rem] font-bold leading-none tracking-tight"><Amount value={b?.usdc ?? "0"} decimals={2} /> <span className="text-xl text-snow/70">USDC</span></p>
+                )}
+                <p className="mt-2 text-sm text-snow/70">{total !== null && <><Amount value={b?.usdc ?? "0"} decimals={2} /> USDC and </>}<Amount value={b?.xlm ?? "0"} decimals={2} /> XLM</p>
               </>
             )}
             <div className="mt-5 grid grid-cols-3 gap-2">
