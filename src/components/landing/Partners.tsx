@@ -22,6 +22,7 @@ const ITEMS: Partner[] = [
   { slug: "web3-iloilo", name: "Web3 Iloilo", note: "Community", word: "font-display font-bold" },
   { slug: "stellar-philippines", name: "Stellar Philippines", note: "Community", word: "font-display font-bold" },
   { slug: "web3-aklan", name: "Web3 Aklan", note: "Community", word: "font-display font-bold" },
+  { slug: "web3-bacolod", name: "Web3 Bacolod", note: "Community", word: "font-display font-bold" },
 ];
 
 /** Looked up once when the page is built. */

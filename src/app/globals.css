@@ -270,7 +270,7 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 
 /* Partner strip: loops left to right, pauses on hover. */
 @keyframes marquee-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.marquee-track { animation: marquee-ltr 77s linear infinite; } /* 9 partners: same pace as before */
+.marquee-track { animation: marquee-ltr 86s linear infinite; } /* 10 partners: same pace as before */
 .marquee:hover .marquee-track { animation-play-state: paused; }
 
 /* ───────────── Loading states ─────────────

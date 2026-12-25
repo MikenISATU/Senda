@@ -48,7 +48,7 @@ test("team, roadmap and partners are present; no tech jargon in the hero", async
   await expect(page.getByText("Miles Kenneth Napilan")).toBeVisible();
   await expect(page.getByText("Alicia Amor Cerrudo")).toBeVisible();
   await expect(page.locator("#roadmap [aria-current=step]")).toContainText("Testnet");
-  for (const name of ["Web3 Iloilo", "Stellar Philippines", "Web3 Aklan"]) await expect(page.locator("#partners")).toContainText(name);
+  for (const name of ["Web3 Iloilo", "Stellar Philippines", "Web3 Aklan", "Web3 Bacolod"]) await expect(page.locator("#partners")).toContainText(name);
   await expect(page.locator("#roadmap")).toContainText("Bidding");
   await expect(page.locator("#roadmap")).toContainText("Savings with APR");
   // Both social links are there, drawn in Senda's own colours rather than each brand's.
