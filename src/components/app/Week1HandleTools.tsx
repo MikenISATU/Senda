@@ -8,27 +8,27 @@ import { useSession } from "@/lib/client/session";
 import type { IntentStatus, PreparedIntent } from "@/lib/client/types";
 import { useSignHash } from "@/lib/client/useSignHash";
 import { useTx } from "@/lib/client/useTx";
-import { tidyHandle, type Week1HandOver, type Week1TransferCode } from "@/lib/week1";
+import { handleProblem, tidyHandle, type Week1HandOver, type Week1TransferCode } from "@/lib/week1";
 
 /** Part of the Week 1 test page (app/(app)/week1-test): what can be done with a handle once it is held. */
 type Recorder = (what: string) => (s: IntentStatus) => void;
-const AtField = ({ id, value, onChange, describedBy }: { id: string; value: string; onChange: (v: string) => void; describedBy?: string }) => (
+const AtField = ({ id, value, onChange, describedBy, placeholder = "username" }: { id: string; value: string; onChange: (v: string) => void; describedBy?: string; placeholder?: string }) => (
   <div className="relative min-w-0 flex-1 basis-56">
     <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate">@</span>
-    <input id={id} className="field" style={{ paddingLeft: "2rem" }} placeholder="username" value={value} onChange={(e) => onChange(e.target.value)} maxLength={41} autoCapitalize="none" autoComplete="off" spellCheck={false} aria-describedby={describedBy} />
+    <input id={id} className="field" style={{ paddingLeft: "2rem" }} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} maxLength={41} autoCapitalize="none" autoComplete="off" spellCheck={false} aria-describedby={describedBy} />
   </div>
 );
 
 /**
- * What the holder of a handle can do with it: the registry's update, transfer and release.
+ * What the holder of a handle can do with it: the registry's update (a rename), transfer and release.
  * Update and release are one signature each and go through the usual review screen.
  * Transfer needs both people, so the holder approves here first and the other person accepts with a code.
  */
-export function HandleTools({ handle, wallet, pointsTo, pointsToUsername, record, onChanged }: { handle: string; wallet: string; pointsTo: string | null; pointsToUsername: string | null; record: Recorder; onChanged: () => void }) {
+export function HandleTools({ handle, renameAt, record, onChanged }: { handle: string; renameAt: string | null; record: Recorder; onChanged: () => void }) {
   const { api } = useSession();
   const { run } = useTx();
   const signHash = useSignHash();
-  const [updateTo, setUpdateTo] = useState("");
+  const [newName, setNewName] = useState("");
   const [giveTo, setGiveTo] = useState("");
   const [review, setReview] = useState<Week1HandOver | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,24 +54,27 @@ export function HandleTools({ handle, wallet, pointsTo, pointsToUsername, record
     } catch (e) { setProblem(friendlyError(e).message || "Nothing was approved. Try again."); }
     finally { setBusy(false); }
   };
+  const wanted = tidyHandle(newName);
+  // The registry allows a rename straight after a claim, then again 7 days after the last one.
+  const waitUntil = renameAt && new Date(renameAt).getTime() > Date.now() ? new Date(renameAt) : null;
+  const renameBlock = waitUntil ? "wait" : !wanted ? "empty" : handleProblem(wanted) ?? (wanted === handle ? "That is already your handle." : null);
   const copy = async () => { if (!made) return; try { await navigator.clipboard.writeText(made.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* the code stays on screen to copy by hand */ } };
 
   return (
     <div className="space-y-5 rounded-2xl border border-line p-4" data-handle-tools>
-      <div>
-        <h3 className="font-semibold">Manage @{handle}</h3>
-        <p className="mt-1 text-sm text-slate" data-points-to>
-          Payments to @{handle} go to {!pointsTo || pointsTo === wallet ? "your wallet" : <>{pointsToUsername ? <b className="text-ink">@{pointsToUsername}</b> : "wallet"} <span className="tabular">{shortAddr(pointsTo)}</span></>}.
-        </p>
-      </div>
+      <h3 className="font-semibold">Manage @{handle}</h3>
 
-      <form className="space-y-2" data-handle-update onSubmit={(e) => { e.preventDefault(); if (!tidyHandle(updateTo)) return; run(() => api<PreparedIntent>("/api/week1", { body: { action: "update", username: updateTo } }), { onConfirmed: (s) => { record(`Pointed @${handle} at @${tidyHandle(updateTo)}`)(s); setUpdateTo(""); onChanged(); } }); }}>
-        <label className="label" htmlFor="w1-up">Point it at another person&apos;s wallet</label>
+      <form className="space-y-2" data-handle-update onSubmit={(e) => { e.preventDefault(); if (renameBlock) return; run(() => api<PreparedIntent>("/api/week1", { body: { action: "update", handle: wanted } }), { onConfirmed: (s) => { record(`Renamed @${handle} to @${wanted}`)(s); setNewName(""); onChanged(); } }); }}>
+        <label className="label" htmlFor="w1-up">Change your handle</label>
         <div className="flex flex-wrap gap-2">
-          <AtField id="w1-up" value={updateTo} onChange={setUpdateTo} describedBy="w1-up-help" />
-          <button className="btn-outline" disabled={!tidyHandle(updateTo)}>Change where it points</button>
+          <AtField id="w1-up" value={newName} onChange={setNewName} describedBy="w1-up-help" placeholder="new handle" />
+          <button className="btn-outline" disabled={!!renameBlock}>Rename</button>
         </div>
-        <p id="w1-up-help" className="hint">Only where payments go changes. You still own @{handle}. Type your own username to point it back at yourself.</p>
+        <p id="w1-up-help" className={`hint ${wanted && renameBlock ? "text-danger" : ""}`} data-rename-help>
+          {waitUntil
+            ? <>You renamed this handle recently. You can rename it again on {waitUntil.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.</>
+            : wanted && renameBlock ? renameBlock : <>Nobody can claim @{handle} for 30 days after you leave it, including you. After a rename you wait 7 days before the next one.</>}
+        </p>
       </form>
 
       <form className="space-y-2" data-handle-give onSubmit={(e) => { e.preventDefault(); if (tidyHandle(giveTo) && !busy) void start(); }}>
@@ -88,7 +91,7 @@ export function HandleTools({ handle, wallet, pointsTo, pointsToUsername, record
             <ul className="list-disc space-y-1 pl-5 text-sm">
               <li>Your wallet signs an approval of this one hand-over, to wallet <span className="tabular">{shortAddr(review.toWallet)}</span>. It is not a payment, and nothing changes on Stellar yet.</li>
               <li>You get a transfer code that only @{review.to} can use, for about {review.validMinutes} minutes.</li>
-              <li>The code cannot be taken back once you send it. When they accept, @{review.handle} is theirs and points at their wallet.</li>
+              <li>The code cannot be taken back once you send it. When they accept, @{review.handle} is theirs.</li>
             </ul>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-primary" onClick={approve} disabled={busy}>{busy ? "Waiting for your wallet..." : "Approve with my wallet"}</button>

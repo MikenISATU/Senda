@@ -194,14 +194,16 @@ Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`
 
 ### `handle_registry` (usernames on Stellar)
 
-`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ)
+`CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P)
 
 - `claim(owner, handle)` takes a free handle. Handles follow the same rule as Senda usernames: 3 to 20 characters of `a-z`, `0-9` and `_`. One handle per account.
-- `resolve(handle)` returns the address to pay.
-- `update(handle, new_target)` points the handle at a different address. Only the owner can.
+- `resolve(handle)` returns the address to pay, which is always the handle's owner.
+- `update(handle, new_handle)` renames a handle. Only the owner can. The new name must be free, as for a claim. The old name is locked for 30 days, and the handle can be renamed again 7 days after its last rename.
 - `transfer(handle, new_owner)` needs both the owner's and the new owner's signature, and the handle then pays the new owner.
 - `release(handle)` gives a handle up. Nobody can claim it for 30 days, so a payment to a name someone just gave up does not reach a stranger.
-- The admin can reserve names nobody owns (`senda`, `admin`, `support` and so on) and cannot take, move or re-point a handle someone owns. Upgrades wait 7 days.
+- The admin can reserve names nobody owns (`senda`, `admin`, `support` and so on) and cannot take, move or rename a handle someone owns. Upgrades wait 7 days.
+
+This registry replaced the first one (`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ`, deployed 2026-12-22) on 2026-12-25. In the first one `update` changed the address a handle pays; it now renames the handle, and a handle always pays its owner. A deployed contract cannot be edited, so the change is a new contract at a new address. The first one is still on testnet and nothing here calls it.
 
 Both are deployed and tested on testnet. The app does not call them yet: paid posts in the app still pay a single creator through `fee_splitter`, and usernames still live in the database.
 
@@ -326,8 +328,10 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | 2026-11-14 | `job_escrow` fees pointed at `fee_splitter` | `4fabc0b53358061033d8288f139f4b8a00162d186242fd16f0f3045f7ff247a0` |
 | 2026-12-22 | `creator_pay` code uploaded | `1d7580c165baa6a3367db22adf21dd7ee5e7d42494a9002066a0717c6edcc5d8` |
 | 2026-12-22 | `creator_pay` deployed (fees through `fee_splitter`) | `aa5c5de00b0bcb2668fda547d7f385041f78b150dfc10c2403896b9f20b2563d` |
-| 2026-12-22 | `handle_registry` code uploaded | `3864ff7f818b3355bb45cd34826d7173db52f19818b56193b8b083570bed6860` |
-| 2026-12-22 | `handle_registry` deployed | `bb1bb79cedb957e0fdc0e10d4221de82152948f009ad89f0ecddfff303440c3c` |
+| 2026-12-22 | First `handle_registry` code uploaded (replaced on 2026-12-25) | `3864ff7f818b3355bb45cd34826d7173db52f19818b56193b8b083570bed6860` |
+| 2026-12-22 | First `handle_registry` deployed (replaced on 2026-12-25) | `bb1bb79cedb957e0fdc0e10d4221de82152948f009ad89f0ecddfff303440c3c` |
+| 2026-12-25 | `handle_registry` code uploaded (`update` renames a handle) | `e52908f44e67f803638f2cce58a00263524b00dd5d0186740874e1def7ad652d` |
+| 2026-12-25 | `handle_registry` deployed | `1bbd07de5d3f2f4ed8b2a0009d1ac95490a2acefa15e34fbdafd513682d5851a` |
 
 **Wallet setup**
 
@@ -350,7 +354,11 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | `creator_pay`: a 10 XLM post listed, shared 50 / 30 / 20 | Listed | `0c6d73be98097aa5d8d52d07a656288bdc99b18dc8228df09a2a38cbd729e142` |
 | `creator_pay`: split purchase of that post | Co-creators 4.875, 2.925 and 1.95; treasury 0.20, community 0.05; buyer has access | `033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba` |
 | `creator_pay`: purchase of a post shared between 5 people (the most allowed) | Paid in one transaction | `d0deeb49e343b546132f9f9a6db56e8f149ed45be981bfcc9b1514f06432c968` |
-| `handle_registry`: claim of the handle `senda_demo` | Resolves to its owner; a second claim is refused | `18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a` |
+| `handle_registry`: claim of the handle `senda_week1` | Resolves to its owner; a second claim is refused | `c75b468900caa9528dbbb56c5e7695f44e4d992aa2492b2425b1a4e869e77d36` |
+| `handle_registry`: `update` renames a handle | The new name pays its owner; the old name cannot be claimed; a second rename straight away is refused | `e807df9b744698be3a88961fed8a4af3800bcbb7988385965bc9857cf5533310` |
+| `handle_registry`: `transfer`, signed by both accounts | The handle pays its new owner; the 7-day wait moved with it | `3ed0ca280d3ed73c128d5dc52d72602a8c5fa61d0903848f398481dc4526a33b` |
+| `handle_registry`: `release` | Resolves to nobody; claiming it again is refused | `640f978a114311190ca61bc4612554d612029e13b189e8e8f84196fc29854462` |
+| First `handle_registry` (replaced): claim of the handle `senda_demo` | Resolved to its owner; a second claim was refused | `18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a` |
 
 The machine-readable records, including code hashes, are in [`ops/deployer/manifests/`](ops/deployer/manifests/).
 
@@ -422,15 +430,19 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 | Expected output | Status | Proof |
 |---|---|---|
 | `creator_pay` contract: `list_post` with co-creator splits, `purchase`, `has_access`, fees through `fee_splitter` | ✅ Done | [`contracts/creator_pay`](contracts/creator_pay/src/lib.rs) |
-| `handle_registry` contract: `claim`, `resolve`, `transfer`, owner-only `update` | ✅ Done | [`contracts/handle_registry`](contracts/handle_registry/src/lib.rs) |
-| Both contracts deployed on testnet, with contract ids in the README | ✅ Done | `creator_pay` [`CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C`](https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C)<br/>`handle_registry` [`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ`](https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ) |
+| `handle_registry` contract: `claim`, `resolve`, `transfer`, owner-only `update` (renames a handle) | ✅ Done | [`contracts/handle_registry`](contracts/handle_registry/src/lib.rs) |
+| Both contracts deployed on testnet, with contract ids in the README | ✅ Done | `creator_pay` [`CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C`](https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C)<br/>`handle_registry` [`CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P`](https://stellar.expert/explorer/testnet/contract/CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P) |
 | Tests passing in CI | ✅ Done | [Contracts workflow on GitHub Actions](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml): 80 contract tests, 35 of them for these two contracts, and a check that the code here is the code on testnet |
 | Testnet transaction for a split purchase | ✅ Done | [`033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba`](https://stellar.expert/explorer/testnet/tx/033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba): a 10 XLM post shared 50 / 30 / 20 |
-| Testnet transaction for a handle claim | ✅ Done | [`18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a`](https://stellar.expert/explorer/testnet/tx/18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a): the handle `senda_demo` |
+| Testnet transaction for a handle claim | ✅ Done | [`c75b468900caa9528dbbb56c5e7695f44e4d992aa2492b2425b1a4e869e77d36`](https://stellar.expert/explorer/testnet/tx/c75b468900caa9528dbbb56c5e7695f44e4d992aa2492b2425b1a4e869e77d36): the handle `senda_week1` |
+
+Also on testnet for `handle_registry`: a rename with `update` ([`e807df9b...`](https://stellar.expert/explorer/testnet/tx/e807df9b744698be3a88961fed8a4af3800bcbb7988385965bc9857cf5533310)), a `transfer` signed by both accounts ([`3ed0ca28...`](https://stellar.expert/explorer/testnet/tx/3ed0ca280d3ed73c128d5dc52d72602a8c5fa61d0903848f398481dc4526a33b)) and a `release` ([`640f978a...`](https://stellar.expert/explorer/testnet/tx/640f978a114311190ca61bc4612554d612029e13b189e8e8f84196fc29854462)).
+
+The registry was redeployed on 2026-12-25 so that `update` renames a handle. The first registry, its claim transaction and the Week 1 branch as first submitted are kept in the deployment record above and on the [`week-1`](https://github.com/MikenISATU/Senda/tree/week-1) branch; the change itself is on [`week-1-v2`](https://github.com/MikenISATU/Senda/tree/week-1-v2).
 
 ### Trying the two contracts from the app
 
-A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, then re-point it (`update`), hand it to another person (`transfer`, which both people sign) or give it up (`release`); list a post whose price is shared between people; and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
+A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, then rename it (`update`), hand it to another person (`transfer`, which both people sign) or give it up (`release`); list a post whose price is shared between people; and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
 
 Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 

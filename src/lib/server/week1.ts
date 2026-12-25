@@ -41,6 +41,8 @@ const HANDLE_ERRORS: Record<number, string> = {
   5: "That handle does not exist.",
   6: "That person already holds this handle.",
   7: "That handle was given up recently and is not free yet.",
+  12: "That is already your handle.",
+  13: "This handle was renamed less than 7 days ago. It can be renamed again 7 days after its last rename.",
 };
 /** The same list as seen by the two sides of a hand-over. */
 const GIVE_ERRORS: Record<number, string> = { ...HANDLE_ERRORS, 4: "That person's wallet already holds a handle. One wallet holds one handle." };
@@ -105,23 +107,32 @@ export function handleOf(wallet: string): Promise<string | null> {
   return read<string>(requireWeek1().handleRegistry, "handle_of", [scAddress(wallet)]);
 }
 
-/** What the registry says about a handle: free, reserved, or who holds it and where it points. */
+/** 7 days, in seconds: how long after a rename the registry allows the next one. */
+const RENAME_WAIT_SECS = 7 * 24 * 60 * 60;
+
+/** What the registry says about a handle: free, reserved, or who holds it. A handle always pays its holder. */
 export async function lookupHandle(handle: string): Promise<Week1Handle> {
   const id = requireWeek1().handleRegistry;
   const [record, reserved] = await Promise.all([
-    read<{ owner: string; target: string }>(id, "get", [str(handle)]),
+    read<{ owner: string; renamed_at?: bigint | number | null }>(id, "get", [str(handle)]),
     read<boolean>(id, "is_reserved", [str(handle)]),
   ]);
   const available = !record && !reserved ? (await read<boolean>(id, "is_available", [str(handle)])) === true : false;
   const owner = record ? String(record.owner) : null;
-  const target = record ? String(record.target) : null;
-  const names = owner && target ? await usernamesOf([owner, target]) : new Map<string, string>();
-  return { handle, available, reserved: reserved === true, owner, target, ownerUsername: owner ? names.get(owner) ?? null : null, targetUsername: target ? names.get(target) ?? null : null };
+  const names = owner ? await usernamesOf([owner]) : new Map<string, string>();
+  const renamed = record?.renamed_at == null ? null : Number(record.renamed_at);
+  return {
+    handle, available, reserved: reserved === true, owner, ownerUsername: owner ? names.get(owner) ?? null : null,
+    renameAt: renamed === null ? null : new Date((renamed + RENAME_WAIT_SECS) * 1000).toISOString(),
+  };
 }
 
-/** The owner points their handle at another wallet. They still own it. */
-export function buildUpdateTx(owner: string, handle: string, target: string) {
-  return buildContractCallTx(owner, requireWeek1().handleRegistry, "update", [str(handle), scAddress(target)], explain(HANDLE_ERRORS));
+/**
+ * The owner renames their handle (the registry's `update`). The new name must be free, as for a claim.
+ * The name they leave is locked for 30 days, and the handle cannot be renamed again for 7 days.
+ */
+export function buildUpdateTx(owner: string, handle: string, newHandle: string) {
+  return buildContractCallTx(owner, requireWeek1().handleRegistry, "update", [str(handle), str(newHandle)], explain(HANDLE_ERRORS));
 }
 
 /** The owner gives the handle up. The contract keeps the name out of everyone's reach for 30 days. */

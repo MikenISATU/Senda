@@ -25,7 +25,7 @@ const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/&#x27;
 beforeEach(() => { for (const k of Object.keys(answers)) delete answers[k]; });
 
 describe("Week 1 test page", () => {
-  const on = { enabled: true, network: "testnet", explorer: "https://stellar.expert/explorer/testnet", contracts: { handleRegistry: "CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ", creatorPay: "CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C" }, me: { username: "miken", wallet: "GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA", handle: null } };
+  const on = { enabled: true, network: "testnet", explorer: "https://stellar.expert/explorer/testnet", contracts: { handleRegistry: "CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P", creatorPay: "CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C" }, me: { username: "miken", wallet: "GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA", handle: null } };
 
   it("says why when it is switched off, and shows none of the steps", async () => {
     answers["/api/week1"] = { enabled: false, reason: "The Week 1 test page is switched off. Set WEEK1_TEST_ENABLED=true to use it." };
@@ -39,7 +39,7 @@ describe("Week 1 test page", () => {
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
     for (const words of ["Test network only", "1. Claim a handle", "2. List a post that pays several people", "3. Buy the post from another account", "Signed in as @miken", "Who shares the price", "Every share needs a username."]) expect(t).toContain(words);
-    expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ"');
+    expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P"');
     expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C"');
     // Nothing to claim or list until a handle has been checked and a second person named.
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Claim handle<\/button>/);
@@ -60,20 +60,26 @@ describe("Week 1 test page", () => {
     for (const words of ["Manage @", "Give it to another person", "Give it up"]) expect(t).not.toContain(words);
   });
 
-  it("lets the holder of a handle re-point it, hand it over or give it up", async () => {
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", pointsTo: on.me.wallet, pointsToUsername: "miken" } };
+  it("lets the holder of a handle rename it, hand it over or give it up", async () => {
+    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: null } };
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
-    for (const words of ["Manage @miken", "Payments to @miken go to your wallet.", "Point it at another person's wallet", "You still own @miken.", "Give it to another person", "The contract needs both of you to sign.", "Give up @miken"]) expect(t).toContain(words);
-    // Nothing is asked of the wallet until a person is named; the 30-day warning and the approval only show after a click.
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Change where it points<\/button>/);
+    for (const words of ["Manage @miken", "Change your handle", "Nobody can claim @miken for 30 days after you leave it, including you.", "After a rename you wait 7 days before the next one.", "Give it to another person", "The contract needs both of you to sign.", "Give up @miken"]) expect(t).toContain(words);
+    // Nothing is asked of the wallet until a name is typed; the 30-day warning and the approval only show after a click.
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Rename<\/button>/);
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Start the hand-over<\/button>/);
-    for (const words of ["Accept a handle from someone", "Approve with my wallet", "Yes, give it up"]) expect(t).not.toContain(words);
+    for (const words of ["Accept a handle from someone", "Approve with my wallet", "Yes, give it up", "points", "Payments to"]) expect(t).not.toContain(words);
   });
 
-  it("says where a handle points when that is someone else's wallet", async () => {
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", pointsTo: "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI", pointsToUsername: "ana" } };
-    expect(text(await html("@/app/(app)/week1-test/page"))).toMatch(/Payments to @miken go to\s*@ana\s*GBZXN\S*MADI\s*\./);
+  it("says when a handle that was just renamed can be renamed again", async () => {
+    const soon = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
+    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: soon } };
+    const waiting = await html("@/app/(app)/week1-test/page");
+    expect(text(waiting)).toMatch(/You renamed this handle recently\. You can rename it again on .*\d{4}/);
+    expect(waiting).toMatch(/<button[^>]*disabled=""[^>]*>Rename<\/button>/);
+    // Once the 7 days are over the note goes away.
+    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: new Date(Date.now() - 1000).toISOString() } };
+    expect(text(await html("@/app/(app)/week1-test/page"))).not.toContain("You renamed this handle recently");
   });
 });
 

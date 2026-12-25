@@ -45,7 +45,8 @@ The deploy script: refuses non-testnet networks > runs `cargo test` (stops on fa
 | fee_splitter | `CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J` | 2026-11-14 |
 | job_escrow | `CAPHY7BPH7T374NWFHZSSYEU24URTGREWW7XNSPENKALSPUJFIFVDUUN` | 2026-10-24 |
 | creator_pay (not used by the app yet) | `CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` | 2026-12-22 |
-| handle_registry (not used by the app yet) | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
+| handle_registry (not used by the app yet) | `CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P` | 2026-12-25 |
+| first handle_registry, replaced on 2026-12-25 and not used | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
 | usdc_earn_vault (not live in the app) | `CCHVH2MXKFSKC5WCWMGL3GGMPKA37UZTCJTUSLQMJDOKDFD6AOXURV67` | 2026-10-24 |
 
 Platform wallets (testnet):
@@ -56,7 +57,7 @@ Platform wallets (testnet):
 | Treasury: 80% of every fee; also the faucet wallet | `GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO` | `secrets/faucet-treasury.secret`; also `FAUCET_TREASURY_SECRET` in `.env.local` |
 | Community: 20% of every fee | `GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5` | `secrets/community-wallet.secret` |
 
-All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) and `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, handle registry).
+All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, first handle registry) and `manifests/testnet-2026-12-25T22-40-22-301Z.json` (the handle registry in use, with creator pay carried over unchanged).
 
 `creator_pay` and `handle_registry` were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in either contract. Their admin is the deployer wallet above.
 
@@ -66,7 +67,12 @@ All three have the testnet USDC trustline. Full records, transaction hashes and 
 node ops/deployer/scripts/deploy-creators-testnet.mjs   # tests, build, deploy both, read back, write a manifest
 node ops/deployer/scripts/prove-creators-testnet.mjs    # live checks with throw-away accounts, recorded in the manifest
 node ops/deployer/scripts/check-wasm-hashes.mjs         # built wasm == the hashes in the manifests (also run by CI)
+
+REDEPLOY_REASON="..." node ops/deployer/scripts/redeploy-handle-registry-testnet.mjs   # a new handle_registry only; the manifest names the one it replaces
+node ops/deployer/scripts/prove-handles-testnet.mjs     # claim, rename (update), hand-over and release, recorded in the manifest
 ```
+
+A deployed contract is not edited in place: upgrades belong to the admin and wait 7 days. When the registry's rules change, `redeploy-handle-registry-testnet.mjs` deploys a new one with the same admin and reserved names, carries `creator_pay` over unchanged, and records which contract it replaced and why. The handle registry was replaced this way on 2026-12-25, when `update` became a rename.
 
 The deploy script points `creator_pay` at the fee splitter in the newest manifest (or `SOROBAN_FEE_SPLITTER_CONTRACT_ID`) and checks that it answers before deploying. Set `CONTRACT_ADMIN_ADDRESS` (a public G... address) to give the admin role to a wallet other than the one that deploys. `HANDLE_RESERVED` is a comma-separated list of names nobody may claim; the default is the app's reserved usernames plus Senda's own names.
 
@@ -107,9 +113,9 @@ Testnet rent is currently high: uploading the 18.8 KB escrow code cost about 235
 
 | Role | Can | Cannot |
 |---|---|---|
-| admin | reserve or free names nobody owns; two-step admin handover; propose/execute upgrade after a 7-day timelock | take, move, release or re-point a handle someone owns |
-| owner | point the handle at another address (`update`); `transfer` it (the new owner signs too); `release` it | own a second handle |
-| anyone | claim a free, valid handle for themselves; `resolve`; extend a record's storage time (`keep_alive`) | claim for someone else; claim a reserved, taken or just-released handle |
+| admin | reserve or free names nobody owns; two-step admin handover; propose/execute upgrade after a 7-day timelock | take, move, release or rename a handle someone owns |
+| owner | rename the handle (`update`); `transfer` it (the new owner signs too); `release` it | own a second handle; rename again within 7 days of the last rename; point the handle at another address |
+| anyone | claim a free, valid handle for themselves; `resolve`; extend a record's storage time (`keep_alive`) | claim for someone else; claim a reserved or taken handle, or a name left less than 30 days ago |
 
 On mainnet, admin should be a multisig account (e.g. 2-of-3 on hardware wallets), with guardian and mediator as separate keys.
 
