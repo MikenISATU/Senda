@@ -430,7 +430,7 @@ Built with Next.js, Supabase, Privy, Stellar, Reflector and Trustless Work. Host
 
 ### Trying the two contracts from the app
 
-A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, list a post whose price is shared between people, and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
+A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, then re-point it (`update`), hand it to another person (`transfer`, which both people sign) or give it up (`release`); list a post whose price is shared between people; and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
 
 Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 

@@ -1,15 +1,36 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { requireUser, requireWallet, walletOf } from "@/lib/server/auth";
+import { requireUser, requireWallet, walletOf, type Caller } from "@/lib/server/auth";
 import { bad, body, notFound, ok, rateLimit, route } from "@/lib/server/http";
 import { createIntent } from "@/lib/server/intents";
 import { db } from "@/lib/server/supabase";
-import { buildClaimTx, buildListTx, buildPurchaseTx, handleOf, lookupHandle, newPost, readPost, requireWeek1, week1Config } from "@/lib/server/week1";
+import { buildClaimTx, buildListTx, buildPurchaseTx, buildReleaseTx, buildTakeHandleTx, buildUpdateTx, finishHandOver, handleOf, lookupHandle, namesOf, newPost, prepareHandOver, readPost, requireWeek1, TRANSFER_VALID_LEDGERS, week1Config } from "@/lib/server/week1";
 import { formatAmount, toStroops } from "@/lib/stellar/amount";
 import { network } from "@/lib/stellar/network";
-import { handleProblem, partsOf, percentToBps, sharesProblem, tidyHandle, type Week1State } from "@/lib/week1";
+import { handleProblem, partsOf, percentToBps, sharesProblem, tidyHandle, type Week1HandOver, type Week1State, type Week1TransferCode } from "@/lib/week1";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
+const short = (a: string) => `${a.slice(0, 5)}...${a.slice(-5)}`;
+
+/** The wallet behind a Senda username, in plain-word refusals when there is none. */
+async function walletByUsername(c: Caller, me: string, typed: string): Promise<{ username: string; wallet: string; isMe: boolean }> {
+  const username = tidyHandle(typed);
+  if (!username) throw bad("Type a username.");
+  const { data } = await db().from("profiles").select("id, username").eq("username", username).maybeSingle();
+  const found = data as { id: string; username: string } | null;
+  if (!found) throw bad(`There is no Senda user called @${username}.`);
+  const isMe = found.id === c.profile.id;
+  const wallet = isMe ? me : await walletOf(found.id);
+  if (!wallet) throw bad(`@${username} has no wallet yet.`);
+  return { username, wallet, isMe };
+}
+
+/** The caller's own handle. Every handle action works on this and nothing else, so nobody can act on a handle they do not hold. */
+async function myHandle(me: string): Promise<string> {
+  const handle = await handleOf(me);
+  if (!handle) throw bad("Your wallet does not hold a handle yet. Claim one first.");
+  return handle;
+}
 
 /**
  * The Week 1 test page reads through here:
@@ -40,7 +61,11 @@ export const GET = route(async (req: NextRequest) => {
     network: network().isTestnet ? "testnet" : "mainnet",
     contracts: { handleRegistry: cfg.handleRegistry, creatorPay: cfg.creatorPay },
     explorer: EXPLORER,
-    me: { username: c.profile.username ?? "", wallet: c.wallet, handle: c.wallet ? await handleOf(c.wallet) : null },
+    me: await (async () => {
+      const handle = c.wallet ? await handleOf(c.wallet) : null;
+      const found = handle ? await lookupHandle(handle) : null;
+      return { username: c.profile.username ?? "", wallet: c.wallet, handle, pointsTo: found?.target ?? null, pointsToUsername: found?.targetUsername ?? null };
+    })(),
   } satisfies Week1State);
 });
 
@@ -53,6 +78,11 @@ const Action = z.discriminatedUnion("action", [
     shares: z.array(z.object({ username: z.string().max(40), percent: z.string().max(8) })).min(1).max(5),
   }),
   z.object({ action: z.literal("buy"), postId: z.string().regex(/^[0-9a-fA-F]{64}$/, "That is not a post ID.") }),
+  z.object({ action: z.literal("update"), username: z.string().max(40) }),
+  z.object({ action: z.literal("release") }),
+  z.object({ action: z.literal("give"), username: z.string().max(40) }),
+  z.object({ action: z.literal("give_signed"), approval: z.string().max(4000), signature: z.string().regex(/^0x[0-9a-fA-F]{128}$/) }),
+  z.object({ action: z.literal("take"), code: z.string().max(4000) }),
 ]);
 
 /**
@@ -79,6 +109,80 @@ export const POST = route(async (req: NextRequest) => {
         lines: [
           { label: "Handle", value: `@${handle}` },
           { label: "It will point to", value: "Your wallet" },
+          { label: "Contract", value: "handle_registry (Week 1)", detail: true },
+        ],
+      },
+    }));
+  }
+
+  if (b.action === "update") {
+    const handle = await myHandle(me);
+    const to = await walletByUsername(c, me, b.username);
+    const tx = await buildUpdateTx(me, handle, to.wallet);
+    return ok(await createIntent({
+      caller: c, kind: "contract_test", provider: "soroban", tx,
+      payload: { week1: "update", handle, target: to.wallet },
+      summary: {
+        title: to.isMe ? `Point @${handle} back at your wallet` : `Point @${handle} at @${to.username}'s wallet`,
+        lines: [
+          { label: "Handle", value: `@${handle}` },
+          { label: "Payments to it will go to", value: to.isMe ? "Your wallet" : `@${to.username} (${short(to.wallet)})` },
+          { label: "Owner", value: "Still you" },
+          { label: "Contract", value: "handle_registry (Week 1)", detail: true },
+        ],
+      },
+    }));
+  }
+
+  if (b.action === "release") {
+    const handle = await myHandle(me);
+    const tx = await buildReleaseTx(me, handle);
+    return ok(await createIntent({
+      caller: c, kind: "contract_test", provider: "soroban", tx,
+      payload: { week1: "release", handle },
+      summary: {
+        title: `Give up the handle @${handle}`,
+        lines: [
+          { label: "Handle", value: `@${handle}` },
+          { label: "After this", value: "Nobody can claim it for 30 days, including you" },
+          { label: "Contract", value: "handle_registry (Week 1)", detail: true },
+        ],
+      },
+    }));
+  }
+
+  // Handing a handle to someone else takes two signatures, so it takes two steps (see lib/server/week1.ts).
+  if (b.action === "give") {
+    const handle = await myHandle(me);
+    const to = await walletByUsername(c, me, b.username);
+    if (to.isMe) throw bad("You already hold this handle. Pick another person.");
+    const theirs = await handleOf(to.wallet);
+    if (theirs) throw bad(`@${to.username} already holds the handle @${theirs}. One wallet holds one handle.`);
+    const prepared = await prepareHandOver(me, handle, to.wallet);
+    // Nothing is stored and nothing is sent: this only says what the owner is about to approve.
+    return ok({ handle, to: to.username, toWallet: to.wallet, approval: prepared.entry, hash: prepared.hash, signer: me, validMinutes: Math.round((TRANSFER_VALID_LEDGERS * 5) / 60) } satisfies Week1HandOver);
+  }
+
+  if (b.action === "give_signed") {
+    const done = await finishHandOver(me, b.approval, b.signature);
+    return ok({ code: done.code, handle: done.handle, toWallet: done.to, to: (await namesOf([done.to])).get(done.to) ?? null } satisfies Week1TransferCode);
+  }
+
+  if (b.action === "take") {
+    const held = await handleOf(me);
+    if (held) throw bad(`Your wallet already holds @${held}. One wallet holds one handle, so give that one up or hand it over first.`);
+    const taken = await buildTakeHandleTx(me, b.code);
+    const from = (await namesOf([taken.from])).get(taken.from);
+    return ok(await createIntent({
+      caller: c, kind: "contract_test", provider: "soroban", tx: taken.tx,
+      payload: { week1: "take", handle: taken.handle, from: taken.from },
+      summary: {
+        title: `Take the handle @${taken.handle}`,
+        lines: [
+          { label: "Handle", value: `@${taken.handle}` },
+          { label: "From", value: from ? `@${from} (${short(taken.from)})` : short(taken.from) },
+          { label: "It will point to", value: "Your wallet" },
+          { label: "Approved by", value: "Its current owner, with the transfer code. Your signature completes it." },
           { label: "Contract", value: "handle_registry (Week 1)", detail: true },
         ],
       },
@@ -123,6 +227,7 @@ export const POST = route(async (req: NextRequest) => {
     return ok({ ...intent, postId: post.id });
   }
 
+  if (b.action !== "buy") throw bad("Unknown action.");
   const postId = b.postId.toLowerCase();
   const post = await readPost(postId, me);
   if (!post) throw notFound("No post with that ID on the contract.");

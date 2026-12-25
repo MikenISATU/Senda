@@ -65,10 +65,19 @@ export type Week1State = {
   network?: string;
   contracts?: { handleRegistry: string; creatorPay: string };
   explorer?: string;
-  me?: { username: string; wallet: string | null; handle: string | null };
+  /** `pointsTo` is the wallet payments to the handle go to; `pointsToUsername` is its Senda name, when it has one. */
+  me?: { username: string; wallet: string | null; handle: string | null; pointsTo?: string | null; pointsToUsername?: string | null };
 };
 
-export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; target: string | null; ownerUsername: string | null };
+export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; target: string | null; ownerUsername: string | null; targetUsername?: string | null };
+
+/**
+ * A hand-over waiting for its owner's approval. `hash` is what the owner's wallet signs: an approval of
+ * exactly "give this handle to this wallet", good for about `validMinutes`. Nothing changes on Stellar until
+ * the receiver accepts with the transfer code.
+ */
+export type Week1HandOver = { handle: string; to: string; toWallet: string; approval: string; hash: string; signer: string; validMinutes: number };
+export type Week1TransferCode = { code: string; handle: string; to: string | null; toWallet: string };
 
 export type Week1Post = {
   id: string;

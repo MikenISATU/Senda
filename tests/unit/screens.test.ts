@@ -11,6 +11,7 @@ const answers: Record<string, unknown> = {};
 vi.mock("swr", () => ({ default: (key: string | null) => ({ data: key ? answers[key] : undefined, error: undefined, mutate: () => undefined, isLoading: false }) }));
 vi.mock("@/lib/client/session", () => ({ useSession: () => ({ api: async () => ({}), profile: { id: "me", username: "miken", display_name: "Miken", avatar_url: null, bio: "" }, wallet: "GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA", config: { escrowConfigured: true, network: "testnet" }, refresh: async () => undefined, signOut: async () => undefined }) }));
 vi.mock("@/lib/client/useTx", () => ({ useTx: () => ({ run: () => undefined }) }));
+vi.mock("@/lib/client/useSignHash", () => ({ useSignHash: () => async () => "0x" }));
 vi.mock("@/components/app/AppShell", () => ({ PageHeader: ({ title, children }: { title: string; children?: unknown }) => createElement("div", null, createElement("h1", null, title), children as never) }));
 vi.mock("@/components/app/ThemeToggle", () => ({ ThemePicker: () => null }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children?: unknown }) => createElement("a", { href, ...rest }, children as never) }));
@@ -48,6 +49,31 @@ describe("Week 1 test page", () => {
   it("tells a person who already holds a handle, instead of offering another", async () => {
     answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken" } };
     expect(text(await html("@/app/(app)/week1-test/page"))).toContain("Your wallet holds @miken on the registry.");
+  });
+
+  it("offers a person without a handle a place to accept one, and nothing to manage", async () => {
+    answers["/api/week1"] = on;
+    const markup = await html("@/app/(app)/week1-test/page");
+    const t = text(markup);
+    expect(t).toContain("Accept a handle from someone");
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Accept the handle<\/button>/);
+    for (const words of ["Manage @", "Give it to another person", "Give it up"]) expect(t).not.toContain(words);
+  });
+
+  it("lets the holder of a handle re-point it, hand it over or give it up", async () => {
+    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", pointsTo: on.me.wallet, pointsToUsername: "miken" } };
+    const markup = await html("@/app/(app)/week1-test/page");
+    const t = text(markup);
+    for (const words of ["Manage @miken", "Payments to @miken go to your wallet.", "Point it at another person's wallet", "You still own @miken.", "Give it to another person", "The contract needs both of you to sign.", "Give up @miken"]) expect(t).toContain(words);
+    // Nothing is asked of the wallet until a person is named; the 30-day warning and the approval only show after a click.
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Change where it points<\/button>/);
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Start the hand-over<\/button>/);
+    for (const words of ["Accept a handle from someone", "Approve with my wallet", "Yes, give it up"]) expect(t).not.toContain(words);
+  });
+
+  it("says where a handle points when that is someone else's wallet", async () => {
+    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", pointsTo: "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI", pointsToUsername: "ana" } };
+    expect(text(await html("@/app/(app)/week1-test/page"))).toMatch(/Payments to @miken go to\s*@ana\s*GBZXN\S*MADI\s*\./);
   });
 });
 

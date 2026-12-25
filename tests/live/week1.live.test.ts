@@ -21,9 +21,10 @@ vi.mock("@/lib/server/supabase", () => ({
   must: <T,>(r: { data: T }) => r.data,
 }));
 
-import { buildClaimTx, buildListTx, buildPurchaseTx, handleOf, lookupHandle, newPost, readPost, week1Config } from "@/lib/server/week1";
+import { buildClaimTx, buildListTx, buildPurchaseTx, buildReleaseTx, buildTakeHandleTx, buildUpdateTx, finishHandOver, handleOf, lookupHandle, newPost, prepareHandOver, readPost, readTransferCode, week1Config } from "@/lib/server/week1";
 import { getBalances } from "@/lib/stellar/account";
 import { toStroops } from "@/lib/stellar/amount";
+import { HttpError } from "@/lib/server/http";
 import { attachSignature, submitSoroban, TxBuildError } from "@/lib/stellar/tx";
 import { partsOf } from "@/lib/week1";
 
@@ -49,7 +50,7 @@ async function signAndSend(tx: Transaction, kp: Keypair, label: string) {
   return r.hash;
 }
 const xlm = async (addr: string) => toStroops((await getBalances(addr)).xlm);
-const refusal = async (build: Promise<Transaction>) => build.then(() => "built", (e) => (e instanceof TxBuildError ? e.message : `other: ${(e as Error).message}`));
+const refusal = async (build: Promise<unknown>) => build.then(() => "built", (e) => (e instanceof TxBuildError || e instanceof HttpError ? e.message : `other: ${(e as Error).message}`));
 
 describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
   let writer: Keypair, editor: Keypair, buyer: Keypair;
@@ -103,6 +104,50 @@ describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
     expect(await refusal(buildPurchaseTx(editor.publicKey(), post.id))).toBe("You already have access to this post, or you are one of the people it pays.");
     expect(await readPost("ab".repeat(32), buyer.publicKey())).toBeNull();
     console.log(log.join("\n"));
+  });
+
+  it("re-points a handle, hands it over with both people's signatures, and gives it up", async () => {
+    const [owner, receiver, other] = await Promise.all([fresh(), fresh(), fresh()]);
+    const handle = `h_${randomBytes(6).toString("hex")}`;
+    await signAndSend(await buildClaimTx(owner.publicKey(), handle), owner, `claim @${handle}`);
+
+    // update: payments now go to another wallet; the owner is unchanged.
+    await signAndSend(await buildUpdateTx(owner.publicKey(), handle, other.publicKey()), owner, "update");
+    expect(await lookupHandle(handle)).toMatchObject({ owner: owner.publicKey(), target: other.publicKey() });
+
+    // transfer, step 1: the owner approves "give @handle to the receiver". The wallet signs 32 bytes, as it does for a payment.
+    const prepared = await prepareHandOver(owner.publicKey(), handle, receiver.publicKey());
+    const sign = (kp: Keypair) => `0x${Buffer.from(kp.sign(Buffer.from(prepared.hash, "hex"))).toString("hex")}`;
+    // Someone else's signature on the owner's approval is refused, and so is an approval started by a wallet that does not hold the handle.
+    expect(await refusal(finishHandOver(owner.publicKey(), prepared.entry, sign(other)))).toBe("Your wallet's signature did not match. Nothing was approved. Try again.");
+    expect(await refusal(finishHandOver(other.publicKey(), prepared.entry, sign(other)))).toBe("That approval is for a different wallet.");
+    expect(await refusal(prepareHandOver(other.publicKey(), handle, receiver.publicKey()))).toBe("Only the wallet that holds this handle can give it away.");
+    const { code } = await finishHandOver(owner.publicKey(), prepared.entry, sign(owner));
+    expect(readTransferCode(code)).toMatchObject({ handle, from: owner.publicKey(), to: receiver.publicKey() });
+    // Nothing has changed on Stellar yet.
+    expect(await lookupHandle(handle)).toMatchObject({ owner: owner.publicKey() });
+
+    // The code is of no use to anyone but the receiver it names, and a changed code is not a code.
+    expect(await refusal(buildTakeHandleTx(other.publicKey(), code))).toBe("This code was made for a different account. Sign in as the person it was made for.");
+    expect(await refusal(buildTakeHandleTx(receiver.publicKey(), `${code.slice(0, 40)}${code[40] === "A" ? "B" : "A"}${code.slice(41)}`))).toMatch(/^That (is not a transfer code\. Paste the whole code\.|transfer code is not complete\. Ask for a new one\.)$/);
+    expect(await refusal(buildTakeHandleTx(receiver.publicKey(), prepared.entry))).toBe("That transfer code is not complete. Ask for a new one.");
+
+    // transfer, step 2: the receiver signs the transaction that carries the owner's approval.
+    const take = await buildTakeHandleTx(receiver.publicKey(), code);
+    expect(take).toMatchObject({ handle, from: owner.publicKey() });
+    await signAndSend(take.tx, receiver, "transfer");
+    expect(await lookupHandle(handle)).toMatchObject({ owner: receiver.publicKey(), target: receiver.publicKey() });
+    expect(await handleOf(owner.publicKey())).toBeNull();
+    expect(await handleOf(receiver.publicKey())).toBe(handle);
+    // A used code cannot be used again.
+    expect(await refusal(buildTakeHandleTx(receiver.publicKey(), code))).toBe("That transfer code can no longer be used. The handle is not held by the person who made it.");
+
+    // release: the handle is gone from its owner, and nobody can claim it for 30 days.
+    await signAndSend(await buildReleaseTx(receiver.publicKey(), handle), receiver, "release");
+    expect(await lookupHandle(handle)).toMatchObject({ available: false, reserved: false, owner: null });
+    expect(await handleOf(receiver.publicKey())).toBeNull();
+    expect(await refusal(buildClaimTx(owner.publicKey(), handle))).toBe("That handle was given up recently and is not free yet.");
+    console.log(log.slice(-4).join("\n"));
   });
 
   it("refuses shares the contract would refuse, before anything is signed", async () => {

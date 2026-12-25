@@ -1,12 +1,13 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Contract, nativeToScVal, Operation, rpc, scValToNative, TransactionBuilder, xdr, type Transaction } from "@stellar/stellar-sdk";
 import { fromStroops } from "@/lib/stellar/amount";
-import { assetContractId, network, type AssetCode } from "@/lib/stellar/network";
-import { buildContractCallTx, scAddress, simulateRead } from "@/lib/stellar/tx";
-import { BPS_TOTAL, partsOf, type Week1Handle, type Week1Post } from "@/lib/week1";
+import { approvalHash, approvalIsSigned, parseApproval, readApproval, senderApproval, signApproval, withExpiry } from "@/lib/stellar/authEntry";
+import { assetContractId, network, sorobanRpc, type AssetCode } from "@/lib/stellar/network";
+import { buildContractCallTx, scAddress, simulateRead, TX_TIMEOUT_SECONDS, TxBuildError } from "@/lib/stellar/tx";
+import { BPS_TOTAL, handleProblem, partsOf, tidyHandle, type Week1Handle, type Week1Post } from "@/lib/week1";
 import { env } from "./env";
-import { HttpError } from "./http";
+import { bad, HttpError } from "./http";
 import { db } from "./supabase";
 
 /**
@@ -38,8 +39,12 @@ const HANDLE_ERRORS: Record<number, string> = {
   3: "That handle is reserved and cannot be claimed.",
   4: "This wallet already has a handle. One wallet holds one handle.",
   5: "That handle does not exist.",
+  6: "That person already holds this handle.",
   7: "That handle was given up recently and is not free yet.",
 };
+/** The same list as seen by the two sides of a hand-over. */
+const GIVE_ERRORS: Record<number, string> = { ...HANDLE_ERRORS, 4: "That person's wallet already holds a handle. One wallet holds one handle." };
+const TAKE_ERRORS: Record<number, string> = { ...HANDLE_ERRORS, 4: "Your wallet already holds a handle. One wallet holds one handle.", 6: "You already hold this handle." };
 const PAY_ERRORS: Record<number, string> = {
   1: "The shares are not valid. Use 1 to 5 different people with shares that add up to 100%.",
   2: "The price is too small to share that way.",
@@ -109,9 +114,125 @@ export async function lookupHandle(handle: string): Promise<Week1Handle> {
   ]);
   const available = !record && !reserved ? (await read<boolean>(id, "is_available", [str(handle)])) === true : false;
   const owner = record ? String(record.owner) : null;
-  const names = owner ? await usernamesOf([owner]) : new Map<string, string>();
-  return { handle, available, reserved: reserved === true, owner, target: record ? String(record.target) : null, ownerUsername: owner ? names.get(owner) ?? null : null };
+  const target = record ? String(record.target) : null;
+  const names = owner && target ? await usernamesOf([owner, target]) : new Map<string, string>();
+  return { handle, available, reserved: reserved === true, owner, target, ownerUsername: owner ? names.get(owner) ?? null : null, targetUsername: target ? names.get(target) ?? null : null };
 }
+
+/** The owner points their handle at another wallet. They still own it. */
+export function buildUpdateTx(owner: string, handle: string, target: string) {
+  return buildContractCallTx(owner, requireWeek1().handleRegistry, "update", [str(handle), scAddress(target)], explain(HANDLE_ERRORS));
+}
+
+/** The owner gives the handle up. The contract keeps the name out of everyone's reach for 30 days. */
+export function buildReleaseTx(owner: string, handle: string) {
+  return buildContractCallTx(owner, requireWeek1().handleRegistry, "release", [str(handle)], explain(HANDLE_ERRORS));
+}
+
+// ── Handing a handle to someone else ──
+// The contract wants both people to agree. Senda signs one transaction per person, so it is done in two steps:
+//   1. the owner signs an approval of exactly "give @handle to this wallet", good for about an hour.
+//      It is returned as a transfer code. Nothing is stored and nothing has changed on Stellar yet.
+//   2. the receiver pastes the code and signs the transaction that carries the owner's approval.
+// The code is only of use to the receiver it names: the contract also needs that account's own signature.
+
+/** About an hour of ledgers: how long a transfer code can be used. */
+export const TRANSFER_VALID_LEDGERS = 720;
+
+const transferArgs = (handle: string, newOwner: string) => [str(handle), scAddress(newOwner)];
+
+async function activeAccount(address: string, whose: string) {
+  try {
+    return await sorobanRpc().getAccount(address);
+  } catch {
+    throw new TxBuildError(`${whose} wallet is not active on the test network yet.`, "ACCOUNT_NOT_FOUND");
+  }
+}
+
+function handOverTx(account: Awaited<ReturnType<typeof activeAccount>>, op: ReturnType<typeof Operation.invokeContractFunction>): Transaction {
+  return new TransactionBuilder(account, { fee: "100000", networkPassphrase: network().passphrase }).setTimeout(TX_TIMEOUT_SECONDS).addOperation(op).build();
+}
+
+type HandOver = { entry: xdr.SorobanAuthorizationEntry; handle: string; from: string; to: string; validUntilLedger: number; signed: boolean };
+
+/** Reads an approval or a transfer code and accepts only one thing: handle_registry.transfer(handle, wallet) on this registry. */
+function readHandOver(text: string, what: "approval" | "code"): HandOver {
+  const refuse = () => bad(what === "code" ? "That is not a transfer code. Paste the whole code." : "That approval could not be read. Start again.");
+  const entry = parseApproval(text);
+  if (!entry) throw refuse();
+  try {
+    const call = readApproval(entry);
+    if (call.contract !== requireWeek1().handleRegistry || call.method !== "transfer" || call.args.length !== 2) throw refuse();
+    const handle: unknown = scValToNative(call.args[0]);
+    const to: unknown = scValToNative(call.args[1]);
+    if (typeof handle !== "string" || handle !== tidyHandle(handle) || handleProblem(handle)) throw refuse();
+    if (typeof to !== "string" || !/^G[A-Z2-7]{55}$/.test(to) || to === call.signer) throw refuse();
+    return { entry, handle, from: call.signer, to, validUntilLedger: call.validUntilLedger, signed: call.signed };
+  } catch (e) {
+    if (e instanceof HttpError && e.code === "WEEK1_OFF") throw e;
+    throw refuse();
+  }
+}
+
+/** Step 1, before signing: the approval the owner is asked to sign, and the 32 bytes their wallet signs. */
+export async function prepareHandOver(owner: string, handle: string, newOwner: string): Promise<{ entry: string; hash: string; validUntilLedger: number }> {
+  const id = requireWeek1().handleRegistry;
+  // A dry run of the hand-over as the receiver will send it. The network answers with what the owner must approve,
+  // and refuses here if the hand-over could not work (the receiver already holds a handle, say).
+  const account = await activeAccount(newOwner, "That person's");
+  const sim = await sorobanRpc().simulateTransaction(handOverTx(account, new Contract(id).call("transfer", ...transferArgs(handle, newOwner))));
+  if (rpc.Api.isSimulationError(sim)) throw new TxBuildError(explain(GIVE_ERRORS)(sim.error), "SIMULATION_FAILED");
+  const wanted = (sim.result?.auth ?? []).find((e) => { try { return readApproval(e).signer === owner; } catch { return false; } });
+  if (!wanted) throw new TxBuildError("Only the wallet that holds this handle can give it away.", "NOT_OWNER");
+  const validUntilLedger = sim.latestLedger + TRANSFER_VALID_LEDGERS;
+  const entry = withExpiry(wanted, validUntilLedger);
+  return { entry: entry.toXDR("base64"), hash: approvalHash(entry, network().passphrase).toString("hex"), validUntilLedger };
+}
+
+/** Step 1, after signing: checks the owner's signature and returns the transfer code. Nothing is sent to Stellar. */
+export async function finishHandOver(owner: string, approval: string, signatureHex: string): Promise<{ code: string; handle: string; to: string }> {
+  const t = readHandOver(approval, "approval");
+  if (t.signed) throw bad("That approval could not be read. Start again.");
+  if (t.from !== owner) throw bad("That approval is for a different wallet.");
+  const [latest, held] = await Promise.all([sorobanRpc().getLatestLedger(), handleOf(owner)]);
+  if (held !== t.handle) throw bad("Your wallet does not hold that handle.");
+  if (t.validUntilLedger <= latest.sequence || t.validUntilLedger > latest.sequence + TRANSFER_VALID_LEDGERS + 60) throw bad("That approval ran out of time. Start again.");
+  try {
+    const signed = await signApproval(t.entry, signatureHex, network().passphrase);
+    return { code: signed.toXDR("base64"), handle: t.handle, to: t.to };
+  } catch {
+    throw bad("Your wallet's signature did not match. Nothing was approved. Try again.");
+  }
+}
+
+/** What a transfer code says, without using it. */
+export function readTransferCode(code: string): { handle: string; from: string; to: string; validUntilLedger: number } {
+  const t = readHandOver(code, "code");
+  return { handle: t.handle, from: t.from, to: t.to, validUntilLedger: t.validUntilLedger };
+}
+
+const explainTake = (raw: string) =>
+  /Error\(Auth,/.test(raw) ? "That transfer code was already used or is no longer valid. Ask for a new one." : explain(TAKE_ERRORS)(raw);
+
+/** Step 2: the receiver's transaction, carrying the owner's signed approval. The receiver signs it like any other. */
+export async function buildTakeHandleTx(newOwner: string, code: string): Promise<{ tx: Transaction; handle: string; from: string }> {
+  const id = requireWeek1().handleRegistry;
+  const t = readHandOver(code, "code");
+  if (!t.signed || !approvalIsSigned(t.entry, network().passphrase)) throw bad("That transfer code is not complete. Ask for a new one.");
+  if (t.to !== newOwner) throw bad("This code was made for a different account. Sign in as the person it was made for.");
+  const [latest, record] = await Promise.all([sorobanRpc().getLatestLedger(), read<{ owner: string }>(id, "get", [str(t.handle)])]);
+  if (t.validUntilLedger <= latest.sequence) throw bad("That transfer code has run out of time. Ask for a new one.");
+  if (!record || String(record.owner) !== t.from) throw bad("That transfer code can no longer be used. The handle is not held by the person who made it.");
+  const account = await activeAccount(newOwner, "Your");
+  // Both approvals travel with the call: the owner's signed one, and the receiver's, which is their signature on this transaction.
+  const tx = handOverTx(account, Operation.invokeContractFunction({ contract: id, function: "transfer", args: transferArgs(t.handle, newOwner), auth: [t.entry, senderApproval(t.entry)] }));
+  const sim = await sorobanRpc().simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new TxBuildError(explainTake(sim.error), "SIMULATION_FAILED");
+  return { tx: rpc.assembleTransaction(tx, sim).build(), handle: t.handle, from: t.from };
+}
+
+/** Usernames for wallet addresses, for the page. */
+export const namesOf = (addresses: string[]) => usernamesOf(addresses);
 
 // ─────────────────────────────── creator_pay ───────────────────────────────
 
