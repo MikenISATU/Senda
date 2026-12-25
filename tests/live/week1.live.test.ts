@@ -65,7 +65,7 @@ describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
     await signAndSend(await buildClaimTx(writer.publicKey(), handle), writer, `claim @${handle}`);
 
     expect(await handleOf(writer.publicKey())).toBe(handle);
-    expect(await lookupHandle(handle)).toMatchObject({ available: false, owner: writer.publicKey(), target: writer.publicKey() });
+    expect(await lookupHandle(handle)).toMatchObject({ available: false, owner: writer.publicKey(), renameAt: null });
     // Taken by someone else; one handle per wallet; a reserved name; a name the contract's rule refuses.
     expect(await refusal(buildClaimTx(editor.publicKey(), handle))).toBe("That handle is already taken.");
     expect(await refusal(buildClaimTx(writer.publicKey(), `u_${randomBytes(6).toString("hex")}`))).toBe("This wallet already has a handle. One wallet holds one handle.");
@@ -106,14 +106,26 @@ describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
     console.log(log.join("\n"));
   });
 
-  it("re-points a handle, hands it over with both people's signatures, and gives it up", async () => {
+  it("renames a handle, hands it over with both people's signatures, and gives it up", async () => {
     const [owner, receiver, other] = await Promise.all([fresh(), fresh(), fresh()]);
-    const handle = `h_${randomBytes(6).toString("hex")}`;
-    await signAndSend(await buildClaimTx(owner.publicKey(), handle), owner, `claim @${handle}`);
+    const first = `h_${randomBytes(6).toString("hex")}`;
+    const handle = `r_${randomBytes(6).toString("hex")}`;
+    await signAndSend(await buildClaimTx(owner.publicKey(), first), owner, `claim @${first}`);
+    expect(await lookupHandle(first)).toMatchObject({ owner: owner.publicKey(), renameAt: null });
 
-    // update: payments now go to another wallet; the owner is unchanged.
-    await signAndSend(await buildUpdateTx(owner.publicKey(), handle, other.publicKey()), owner, "update");
-    expect(await lookupHandle(handle)).toMatchObject({ owner: owner.publicKey(), target: other.publicKey() });
+    // update: the handle gets a new name. The old one belongs to nobody and cannot be claimed for 30 days.
+    expect(await refusal(buildUpdateTx(owner.publicKey(), first, first))).toBe("That is already your handle.");
+    expect(await refusal(buildUpdateTx(owner.publicKey(), first, "senda"))).toBe("That handle is reserved and cannot be claimed.");
+    await signAndSend(await buildUpdateTx(owner.publicKey(), first, handle), owner, `update @${first} to @${handle}`);
+    expect(await lookupHandle(handle)).toMatchObject({ owner: owner.publicKey(), available: false });
+    expect(await handleOf(owner.publicKey())).toBe(handle);
+    expect(await lookupHandle(first)).toMatchObject({ available: false, reserved: false, owner: null });
+    expect(await refusal(buildClaimTx(other.publicKey(), first))).toBe("That handle was given up recently and is not free yet.");
+    // The next rename is 7 days away, and the page is told when.
+    const wait = new Date((await lookupHandle(handle)).renameAt!).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(6.9 * 24 * 3600 * 1000);
+    expect(wait).toBeLessThan(7.1 * 24 * 3600 * 1000);
+    expect(await refusal(buildUpdateTx(owner.publicKey(), handle, `x_${randomBytes(6).toString("hex")}`))).toBe("This handle was renamed less than 7 days ago. It can be renamed again 7 days after its last rename.");
 
     // transfer, step 1: the owner approves "give @handle to the receiver". The wallet signs 32 bytes, as it does for a payment.
     const prepared = await prepareHandOver(owner.publicKey(), handle, receiver.publicKey());
@@ -136,7 +148,9 @@ describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
     const take = await buildTakeHandleTx(receiver.publicKey(), code);
     expect(take).toMatchObject({ handle, from: owner.publicKey() });
     await signAndSend(take.tx, receiver, "transfer");
-    expect(await lookupHandle(handle)).toMatchObject({ owner: receiver.publicKey(), target: receiver.publicKey() });
+    expect(await lookupHandle(handle)).toMatchObject({ owner: receiver.publicKey() });
+    // The wait after a rename moved with the handle.
+    expect(await refusal(buildUpdateTx(receiver.publicKey(), handle, `y_${randomBytes(6).toString("hex")}`))).toBe("This handle was renamed less than 7 days ago. It can be renamed again 7 days after its last rename.");
     expect(await handleOf(owner.publicKey())).toBeNull();
     expect(await handleOf(receiver.publicKey())).toBe(handle);
     // A used code cannot be used again.

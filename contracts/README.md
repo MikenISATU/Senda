@@ -6,7 +6,7 @@
 | `fee_splitter` | Pays the recipient and splits Senda's fee between the treasury and community wallets in one transaction (`pay`); pays out job fees the escrow sends it (`distribute`, open to anyone) | 13 tests incl. property tests; live on testnet |
 | `job_escrow` | Funded freelance escrow: proof, revision, approve, refund, dispute, timelocked upgrade, guardian pause (new funding only). Its fee goes to `fee_splitter` | 23 tests incl. property tests; live on testnet |
 | `creator_pay` | Paid posts with up to 5 co-creators: `list_post`, `purchase`, `has_access`. Every payment goes through `fee_splitter.pay`; the contract never holds money | 17 tests incl. property test; live on testnet, not used by the app yet |
-| `handle_registry` | Usernames on Stellar: `claim`, `resolve`, `transfer` (both sign), owner-only `update`, `release` | 18 tests incl. property tests; live on testnet, not used by the app yet |
+| `handle_registry` | Usernames on Stellar: `claim`, `resolve`, `transfer` (both sign), owner-only `update` (a rename), `release` | 18 tests incl. property tests; live on testnet, not used by the app yet |
 | `usdc_earn_vault` | Pooled share vault over an audited Blend v2 pool. **Unaudited: testnet only.** When `SOROBAN_USDC_EARN_VAULT_CONTRACT_ID` is set the app's Earn goes through it; otherwise users supply to Blend directly. | 7 tests incl. property test; mainnet blocked unless `EARN_VAULT_AUDITED=true` |
 
 The treasury and community wallets are plain Stellar accounts (use multisig accounts on mainnet). `fee_splitter` only ever sends to them; it never holds user money.
@@ -62,12 +62,14 @@ node ../ops/deployer/scripts/check-wasm-hashes.mjs   # built wasm == code deploy
 
 1. A handle is 3 to 20 characters of `a-z`, `0-9` and `_`, checked on-chain: the same rule as Senda usernames. No capitals and no other characters, so two handles can never look alike.
 2. A handle has at most one owner and an account owns at most one handle. The first valid claim wins. Reserved and taken handles cannot be claimed.
-3. Only the owner can `update` where the handle points or `release` it. Nobody can claim on behalf of someone else.
-4. `transfer` needs the owner's and the new owner's signatures, and points the handle at the new owner, so the old owner cannot keep receiving its payments.
-5. A released handle cannot be claimed by anyone for 30 days.
-6. The admin can reserve or free names nobody owns and nothing else: no function lets it take, move or re-point a handle someone owns. Admin handover is two-step; upgrades wait 7 days.
+3. A handle always pays its owner: `resolve` returns the owner, and there is no way to point a handle at another address.
+4. Only the owner can rename a handle with `update` or `release` it. Nobody can claim on behalf of someone else.
+5. A rename follows the rules of a claim (valid, not reserved, not taken, not cooling down). A handle can be renamed straight after it is claimed, then again only 7 days after its last rename. A transfer does not restart that wait.
+6. `transfer` needs the owner's and the new owner's signatures. The handle then pays the new owner, and the old owner has no say over it.
+7. A name that is given up, by `release` or by renaming away from it, cannot be claimed by anyone for 30 days, including the person who left it.
+8. The admin can reserve or free names nobody owns and nothing else: no function lets it take, move or rename a handle someone owns. Admin handover is two-step; upgrades wait 7 days.
 
-Known limits of both: records are kept alive for 90 days at a time and anyone can extend them with `keep_alive` (an expired record is archived, not deleted, and can be restored). A handle claim is first come, first served, and a pending claim is public before it lands, so someone could claim the same name first; the registry never moves money.
+Known limits of both: records are kept alive for 90 days at a time and anyone can extend them with `keep_alive` (an expired record is archived, not deleted, and can be restored). A handle claim is first come, first served, and a pending claim is public before it lands, so someone could claim the same name first; the registry never moves money. The 7-day wait between renames belongs to a handle, not to an account: releasing a handle and claiming a new one is not a rename and is not held back by it. Each name left either way is locked for 30 days, so an account can keep names out of use for 30 days at a time at the cost of the network fees.
 
 ## Vault invariants (enforced by tests)
 

@@ -64,7 +64,7 @@ export const GET = route(async (req: NextRequest) => {
     me: await (async () => {
       const handle = c.wallet ? await handleOf(c.wallet) : null;
       const found = handle ? await lookupHandle(handle) : null;
-      return { username: c.profile.username ?? "", wallet: c.wallet, handle, pointsTo: found?.target ?? null, pointsToUsername: found?.targetUsername ?? null };
+      return { username: c.profile.username ?? "", wallet: c.wallet, handle, renameAt: found?.renameAt ?? null };
     })(),
   } satisfies Week1State);
 });
@@ -78,7 +78,7 @@ const Action = z.discriminatedUnion("action", [
     shares: z.array(z.object({ username: z.string().max(40), percent: z.string().max(8) })).min(1).max(5),
   }),
   z.object({ action: z.literal("buy"), postId: z.string().regex(/^[0-9a-fA-F]{64}$/, "That is not a post ID.") }),
-  z.object({ action: z.literal("update"), username: z.string().max(40) }),
+  z.object({ action: z.literal("update"), handle: z.string().max(40) }),
   z.object({ action: z.literal("release") }),
   z.object({ action: z.literal("give"), username: z.string().max(40) }),
   z.object({ action: z.literal("give_signed"), approval: z.string().max(4000), signature: z.string().regex(/^0x[0-9a-fA-F]{128}$/) }),
@@ -108,26 +108,31 @@ export const POST = route(async (req: NextRequest) => {
         title: `Claim the handle @${handle}`,
         lines: [
           { label: "Handle", value: `@${handle}` },
-          { label: "It will point to", value: "Your wallet" },
+          { label: "It will pay", value: "Your wallet" },
           { label: "Contract", value: "handle_registry (Week 1)", detail: true },
         ],
       },
     }));
   }
 
+  // The registry's `update` renames the caller's own handle.
   if (b.action === "update") {
     const handle = await myHandle(me);
-    const to = await walletByUsername(c, me, b.username);
-    const tx = await buildUpdateTx(me, handle, to.wallet);
+    const newHandle = tidyHandle(b.handle);
+    const problem = handleProblem(newHandle);
+    if (problem) throw bad(problem);
+    if (newHandle === handle) throw bad("That is already your handle.");
+    const tx = await buildUpdateTx(me, handle, newHandle);
     return ok(await createIntent({
       caller: c, kind: "contract_test", provider: "soroban", tx,
-      payload: { week1: "update", handle, target: to.wallet },
+      payload: { week1: "update", handle, newHandle },
       summary: {
-        title: to.isMe ? `Point @${handle} back at your wallet` : `Point @${handle} at @${to.username}'s wallet`,
+        title: `Change your handle to @${newHandle}`,
         lines: [
-          { label: "Handle", value: `@${handle}` },
-          { label: "Payments to it will go to", value: to.isMe ? "Your wallet" : `@${to.username} (${short(to.wallet)})` },
-          { label: "Owner", value: "Still you" },
+          { label: "From", value: `@${handle}` },
+          { label: "To", value: `@${newHandle}` },
+          { label: "Your old handle", value: `Nobody can claim @${handle} for 30 days, including you` },
+          { label: "Next rename", value: "Possible again in 7 days" },
           { label: "Contract", value: "handle_registry (Week 1)", detail: true },
         ],
       },
@@ -181,7 +186,7 @@ export const POST = route(async (req: NextRequest) => {
         lines: [
           { label: "Handle", value: `@${taken.handle}` },
           { label: "From", value: from ? `@${from} (${short(taken.from)})` : short(taken.from) },
-          { label: "It will point to", value: "Your wallet" },
+          { label: "It will pay", value: "Your wallet" },
           { label: "Approved by", value: "Its current owner, with the transfer code. Your signature completes it." },
           { label: "Contract", value: "handle_registry (Week 1)", detail: true },
         ],
