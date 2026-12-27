@@ -252,3 +252,25 @@ describe("Comments under a post", () => {
     expect(sending).not.toContain("data-reaction-button");
   });
 });
+
+describe("Post card", () => {
+  const post = (over: Record<string, unknown> = {}) => ({
+    id: "p1", author_id: "someone", body: "hello", repost_of: null, is_premium: false, status: "active", like_count: 0, comment_count: 0, repost_count: 2, tip_total_usdc: "0",
+    created_at: new Date().toISOString(), author: { id: "someone", username: "gab3", display_name: "Gab", avatar_url: null }, liked: false, media: [], reaction: null, reactions: [],
+    product: null, owned: false, owners: 0, ownerList: [], premiumBody: null, ...over,
+  });
+  const render = async (p: Record<string, unknown>) => {
+    const [{ PostCard }, { DialogProvider }] = await Promise.all([import("@/components/app/PostCard"), import("@/components/ui/Dialogs")]);
+    return renderToStaticMarkup(createElement(DialogProvider, null, createElement(PostCard, { post: p as never })));
+  };
+  const share = (markup: string) => markup.match(/<button[^>]*data-repost[^>]*>/)?.[0] ?? "";
+
+  it("lets a person share their own post to their followers, like anyone else's", async () => {
+    const mine = share(await render(post({ author_id: "me", author: { id: "me", username: "miken", display_name: "Miken", avatar_url: null } })));
+    const theirs = share(await render(post()));
+    for (const button of [mine, theirs]) {
+      expect(button).toContain('aria-label="Share to your followers"');
+      expect(button).not.toContain("disabled");
+    }
+  });
+});

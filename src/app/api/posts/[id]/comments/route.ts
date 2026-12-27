@@ -3,6 +3,7 @@ import { z } from "zod";
 import { optionalUser, requireUser } from "@/lib/server/auth";
 import { body, HttpError, notFound, ok, rateLimit, route } from "@/lib/server/http";
 import { db, must, PUBLIC_PROFILE_FIELDS } from "@/lib/server/supabase";
+import { commentNotices, mentionsIn } from "@/lib/comments";
 import { countReactions } from "@/lib/reactions";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -78,18 +79,28 @@ export const POST = route(async (req: NextRequest, { params }: Ctx) => {
     ? await db().from("comments").insert({ post_id: id, author_id: c.profile.id, body: b.body, parent_id: under.root }).select("id, body, created_at, parent_id").single()
     : await db().from("comments").insert({ post_id: id, author_id: c.profile.id, body: b.body }).select("id, body, created_at").single());
 
-  // The comment is saved, so the writer is answered now. The people it concerns are told right after.
+  // The comment is saved, so the writer is answered now. The people it concerns are told right after:
+  // the person answered, anyone tagged with @username, the others in the same thread, and the post's author.
   const me = c.profile.id;
   const postAuthor = post.data.author_id as string;
-  const tell: { profile_id: string; body: string }[] = [];
-  if (under && under.author !== me) tell.push({ profile_id: under.author, body: "replied to your comment" });
-  // The post's author hears about it once: as a reply if it answers their own comment, otherwise as a comment.
-  if (postAuthor !== me && !tell.some((t) => t.profile_id === postAuthor)) tell.push({ profile_id: postAuthor, body: "commented on your post" });
-  if (tell.length) {
-    after(async () => {
-      const { error } = await db().from("notifications").insert(tell.map((t) => ({ ...t, type: "comment", actor_id: me, entity_type: "post", entity_id: id })));
+  const names = mentionsIn(b.body);
+  after(async () => {
+    try {
+      const [tagged, thread] = await Promise.all([
+        names.length ? db().from("profiles").select("id").in("username", names).eq("is_banned", false) : null,
+        under ? db().from("comments").select("author_id").eq("post_id", id).eq("status", "active").or(`id.eq.${under.root},parent_id.eq.${under.root}`).order("created_at", { ascending: true }).limit(200) : null,
+      ]);
+      const tell = commentNotices({
+        writer: me, postAuthor, answered: under?.author,
+        tagged: ((tagged?.data ?? []) as { id: string }[]).map((p) => p.id),
+        thread: ((thread?.data ?? []) as { author_id: string }[]).map((r) => r.author_id),
+      });
+      if (!tell.length) return;
+      const { error } = await db().from("notifications").insert(tell.map((t) => ({ ...t, actor_id: me, entity_type: "post", entity_id: id })));
       if (error) console.error("[comments] could not send the notifications:", error.message);
-    });
-  }
+    } catch (e) {
+      console.error("[comments] could not work out who to tell:", (e as Error).message);
+    }
+  });
   return ok(row);
 });

@@ -151,7 +151,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <Link href={`/p/${shown.id}`} aria-label="Comments" className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink">
             <MessageCircle size={21} aria-hidden /> <span className="tabular text-sm">{shown.comment_count}</span>
           </Link>
-          <button aria-label="Share to your followers" className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink disabled:opacity-40" disabled={mine}
+          <button aria-label="Share to your followers" data-repost className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink"
             onClick={async () => { try { await api(`/api/posts/${shown.id}/repost`, { body: {} }); onChange?.(); } catch (e) { dialog.error(e); } }}>
             <Repeat2 size={21} aria-hidden /> <span className="tabular text-sm">{shown.repost_count}</span>
           </button>

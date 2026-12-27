@@ -16,6 +16,8 @@ type Call = { table: string; ops: Op[] };
 const state = vi.hoisted(() => ({
   me: "me",
   calls: [] as { table: string; ops: [string, ...unknown[]][] }[],
+  // Work the routes finish after answering (telling people). The helpers below wait for it before looking.
+  later: [] as Promise<unknown>[],
   answer: (_c: { table: string; ops: [string, ...unknown[]][] }): { data: unknown; error: { message: string } | null } => ({ data: null, error: null }),
 }));
 const has = (c: Call, method: string) => c.ops.some((o) => o[0] === method);
@@ -23,7 +25,7 @@ const arg = (c: Call, method: string) => c.ops.find((o) => o[0] === method)?.[1]
 const eq = (c: Call, col: string) => c.ops.find((o) => o[0] === "eq" && o[1] === col)?.[2];
 const made = (table: string, method: string) => state.calls.filter((c) => c.table === table && has(c, method));
 
-vi.mock("next/server", async (original) => ({ ...(await original<Record<string, unknown>>()), after: (fn: () => unknown) => { void fn(); } }));
+vi.mock("next/server", async (original) => ({ ...(await original<Record<string, unknown>>()), after: (fn: () => unknown) => { state.later.push(Promise.resolve(fn())); } }));
 vi.mock("@/lib/server/auth", () => ({
   requireUser: async () => ({ profile: { id: state.me }, privyUserId: "p", wallet: null }),
   optionalUser: async () => ({ profile: { id: state.me }, privyUserId: "p", wallet: null }),
@@ -33,7 +35,7 @@ vi.mock("@/lib/server/supabase", () => {
   const builder = (table: string) => {
     const call = { table, ops: [] as [string, ...unknown[]][] };
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "gte", "not", "is", "in", "order", "limit", "insert", "upsert", "update", "maybeSingle", "single"]) b[m] = (...a: unknown[]) => { call.ops.push([m, ...a]); return b; };
+    for (const m of ["select", "eq", "gte", "not", "is", "in", "or", "order", "limit", "insert", "upsert", "update", "maybeSingle", "single"]) b[m] = (...a: unknown[]) => { call.ops.push([m, ...a]); return b; };
     b.then = (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => { state.calls.push(call); return Promise.resolve(state.answer(call)).then(ok, no); };
     return b;
   };
@@ -48,12 +50,14 @@ const req = (url: string, body?: unknown) => new NextRequest(`http://localhost:3
 async function comments(method: "GET" | "POST", body?: unknown, post = POST_ID) {
   const mod = await import("@/app/api/posts/[id]/comments/route");
   const res = await mod[method](req(`/api/posts/${post}/comments`, body), { params: Promise.resolve({ id: post }) });
+  await Promise.all(state.later.splice(0));
   const j = (await res.json()) as { data?: unknown; error?: { code?: string; message?: string } };
   return { status: res.status, data: j.data as never, error: j.error };
 }
 async function reactTo(commentId: string, reaction: string, post = POST_ID) {
   const { POST } = await import("@/app/api/posts/[id]/comments/[commentId]/reactions/route");
   const res = await POST(req(`/api/posts/${post}/comments/${commentId}/reactions`, { reaction }), { params: Promise.resolve({ id: post, commentId }) });
+  await Promise.all(state.later.splice(0));
   const j = (await res.json()) as { data?: { reaction: string | null }; error?: { code?: string } };
   return { status: res.status, data: j.data, error: j.error };
 }
@@ -70,9 +74,10 @@ function withThread(extra?: (c: Call) => { data: unknown; error: { message: stri
     return { data: null, error: null };
   };
 }
+const c0 = (c: Call) => c.ops.find((o) => o[0] === "in")?.[2];
 const told = () => made("notifications", "insert").flatMap((c) => [arg(c, "insert")].flat() as { profile_id: string; body: string }[]).map((n) => `${n.profile_id}: ${n.body}`);
 
-beforeEach(() => { state.me = "me"; state.calls = []; withThread(); });
+beforeEach(() => { state.me = "me"; state.calls = []; state.later = []; withThread(); });
 
 describe("reading comments", () => {
   it("still loads them, the old way, on a database without replies yet", async () => {
@@ -155,6 +160,47 @@ describe("writing a comment or a reply", () => {
   it("refuses a parent id that is not an id", async () => {
     expect((await comments("POST", { body: "x", parentId: "1; drop table comments" })).status).toBe(422);
     expect(state.calls).toEqual([]);
+  });
+});
+
+describe("who is told about a comment", () => {
+  /** The thread under TOP holds alice (first comment), then bob and zed. Usernames resolve to an id of the same name. */
+  const people = (c: Call) => {
+    if (c.table === "profiles") return { data: ((arg(c, "in") === "username" ? c.ops.find((o) => o[0] === "in")?.[2] : []) as string[]).filter((n) => n !== "ghost").map((n) => ({ id: n })), error: null };
+    if (c.table === "comments" && has(c, "or")) return { data: [{ author_id: "alice" }, { author_id: "bob" }, { author_id: "zed" }, { author_id: "bob" }], error: null };
+    return undefined;
+  };
+
+  it("tells everyone in the thread about a new reply, each once", async () => {
+    withThread(people);
+    await comments("POST", { body: "good point", parentId: REPLY });
+    expect(told().sort()).toEqual(["alice: replied in a thread you are in", "author: commented on your post", "bob: replied to your comment", "zed: replied in a thread you are in"]);
+    // Only this thread is looked at: the first comment and the replies under it.
+    expect(arg(made("comments", "or")[0], "or")).toBe(`id.eq.${TOP},parent_id.eq.${TOP}`);
+  });
+
+  it("tells the people tagged with @username, in a comment or a reply", async () => {
+    withThread(people);
+    await comments("POST", { body: "@Carol and @dave should see this. Not an address: me@carol.com" });
+    expect(told().sort()).toEqual(["author: commented on your post", "carol: mentioned you in a comment", "dave: mentioned you in a comment"]);
+    expect(made("notifications", "insert").flatMap((c) => arg(c, "insert") as { type: string }[]).map((n) => n.type).sort()).toEqual(["comment", "mention", "mention"]);
+    // A plain comment starts no thread lookup.
+    expect(made("comments", "or")).toEqual([]);
+  });
+
+  it("gives each person the reason that concerns them most, and never tells the writer", async () => {
+    withThread(people);
+    // bob is answered, tagged and in the thread: one notice. The writer tags themself: none. A name nobody has: none.
+    await comments("POST", { body: "@bob @me @ghost @zed yes", parentId: REPLY });
+    expect(told().sort()).toEqual(["alice: replied in a thread you are in", "author: commented on your post", "bob: replied to your comment", "zed: mentioned you in a comment"]);
+  });
+
+  it("looks up tagged names without ever building a filter out of the comment's words", async () => {
+    withThread(people);
+    await comments("POST", { body: "@bob,id.eq.x) or (1 hello" });
+    const lookup = made("profiles", "in")[0];
+    expect(c0(lookup)).toEqual(["bob"]);
+    expect(made("comments", "or")).toEqual([]);
   });
 });
 
