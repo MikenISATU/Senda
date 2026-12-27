@@ -151,37 +151,55 @@ describe("Account menu (log out on every screen size)", () => {
 });
 
 describe("Test money panel", () => {
-  const status = {
-    enabled: true, network: "testnet", accountExists: true, hasUsdcTrustline: true, signup: { xlm: true, usdc: true },
-    nextRepeatAt: { XLM: null, USDC: null }, amounts: { repeatXlm: 20, repeatUsdc: 2, signupUsdc: 2 }, circleFaucet: true, recent: [],
-  };
-  const render = async (props: Record<string, unknown> = {}) => {
+  it("offers Senda's own daily claims and sends nobody to an outside faucet", async () => {
+    answers["/api/faucet"] = {
+      enabled: true, network: "testnet", accountExists: true, hasUsdcTrustline: true, signup: { xlm: true, usdc: true },
+      nextRepeatAt: { XLM: null, USDC: null }, amounts: { repeatXlm: 20, repeatUsdc: 2, signupUsdc: 2 }, recent: [],
+    };
     const { FaucetPanel } = await import("@/components/app/FaucetPanel");
-    return renderToStaticMarkup(createElement(FaucetPanel, props));
+    const markup = renderToStaticMarkup(createElement(FaucetPanel));
+    const t = text(markup);
+    expect(t).toContain("Claim 2 USDC");
+    expect(t).toContain("Claim 20 XLM");
+    expect(t).not.toMatch(/circle/i);
+    expect(markup).not.toContain("faucet.circle.com");
+  });
+});
+
+describe("Comments under a post", () => {
+  const row = (id: string, username: string, extra: Record<string, unknown> = {}) => ({ id, body: `words of ${id}`, created_at: new Date().toISOString(), author: { username, avatar_url: null }, ...extra });
+  const render = async (comments: unknown[]) => {
+    const { Comments } = await import("@/components/app/Comments");
+    return renderToStaticMarkup(createElement(Comments, { comments: comments as never, onReply: async () => undefined, onReact: () => undefined, onError: () => undefined }));
   };
 
-  it("offers Circle's faucet with the person's own address, once the wallet can hold dollars", async () => {
-    answers["/api/faucet"] = status;
-    const markup = await render();
-    const t = text(markup);
-    expect(t).toContain("Claim test USDC from Circle");
-    expect(t).toContain("Stellar Testnet");
-    expect(markup).toContain('href="https://faucet.circle.com/"');
-    expect(markup).toContain('rel="noreferrer"');
-    expect(markup).toMatch(/data-circle-address="true"[^>]*>GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA</);
-    // Senda's own daily claim is still there.
-    expect(t).toContain("Claim 2 USDC");
+  it("shows a reply under the comment it answers, each with one reaction button and Reply", async () => {
+    const markup = await render([
+      row("a", "alice", { parent_id: null, reactions: [{ reaction: "haha", count: 2, mine: true }] }),
+      row("b", "bob", { parent_id: null, reactions: [] }),
+      row("a1", "carol", { parent_id: "a", reactions: [] }),
+    ]);
+    expect(markup.match(/data-comment="comment"/g)).toHaveLength(2);
+    expect(markup.match(/data-comment="reply"/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Replies to @alice"');
+    // The reply is inside alice's thread, before bob's comment starts.
+    expect(markup.indexOf("words of a1")).toBeGreaterThan(markup.indexOf("words of a"));
+    expect(markup.indexOf("words of a1")).toBeLessThan(markup.indexOf("words of b"));
+    expect(markup.match(/data-reaction-button/g)).toHaveLength(3);
+    expect(markup.match(/>Reply<\/button>/g)).toHaveLength(3);
+    // Mine is shown as pressed, with the count of all reactions.
+    expect(markup).toMatch(/aria-pressed="true"[^>]*aria-label="Remove your reaction \(Haha\)\. 2 reactions"|aria-label="Remove your reaction \(Haha\)\. 2 reactions"/);
+    // No reply box until Reply is pressed.
+    expect(markup).not.toContain('data-comment-form="reply"');
   });
 
-  it("leaves Circle's faucet out until dollars are turned on, since the wallet could not receive it", async () => {
-    answers["/api/faucet"] = { ...status, hasUsdcTrustline: false, signup: { xlm: true, usdc: false } };
-    expect(text(await render())).not.toContain("Claim test USDC from Circle");
-  });
-
-  it("leaves it out when the app is not using Circle's test USDC, and in the short onboarding version", async () => {
-    answers["/api/faucet"] = { ...status, circleFaucet: false };
-    expect(text(await render())).not.toContain("Claim test USDC from Circle");
-    answers["/api/faucet"] = status;
-    expect(text(await render({ compact: true }))).not.toContain("Claim test USDC from Circle");
+  it("leaves Reply and reactions out when the database has no replies yet, and while a comment is still sending", async () => {
+    const old = await render([row("a", "alice"), row("b", "bob")]);
+    expect(text(old)).toContain("words of a");
+    expect(old).not.toContain("data-reaction-button");
+    expect(old).not.toContain(">Reply</button>");
+    const sending = await render([row("a", "alice", { parent_id: null, sending: true })]);
+    expect(text(sending)).toContain("Sending");
+    expect(sending).not.toContain("data-reaction-button");
   });
 });

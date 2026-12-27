@@ -198,4 +198,30 @@ describe("review fixes", () => {
     await db.query(`select confirm_purchase('00000000-0000-0000-0000-0000000000c1','h1')`);
     expect((await db.query<{ n: number }>("select count(*)::int n from entitlements")).rows[0].n).toBe(1);
   });
+  it("0013: replies and comment reactions can be run twice, are in the one-file setup, and are read-only from the browser", async () => {
+    const db = await freshDb();
+    const sql = readFileSync("supabase/migrations/20261227000013_comment_replies_reactions.sql", "utf8");
+    await db.exec(sql);
+    expect(readFileSync("supabase/RUN_THIS_IN_SUPABASE.sql", "utf8")).toContain(sql.trim());
+    const P = "00000000-0000-0000-0000-0000000000a1", C1 = "00000000-0000-0000-0000-0000000000c1", C2 = "00000000-0000-0000-0000-0000000000c2";
+    await db.exec(`
+      insert into profiles (id, username) values ('${A}','alice'),('${B}','bob');
+      insert into posts (id, author_id, body) values ('${P}','${A}','hello');
+      insert into comments (id, post_id, author_id, body) values ('${C1}','${P}','${A}','first');
+      insert into comments (id, post_id, author_id, body, parent_id) values ('${C2}','${P}','${B}','a reply','${C1}');
+      insert into comment_reactions (comment_id, profile_id, post_id, reaction) values ('${C1}','${B}','${P}','haha');`);
+    // One reaction per person per comment, and only from the list.
+    await expect(db.exec(`insert into comment_reactions (comment_id, profile_id, post_id, reaction) values ('${C1}','${B}','${P}','love')`)).rejects.toThrow(/duplicate key/);
+    await expect(db.exec(`insert into comment_reactions (comment_id, profile_id, post_id, reaction) values ('${C2}','${A}','${P}','angry')`)).rejects.toThrow(/check constraint/);
+    // The browser can read reactions and cannot write them.
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${B}"}', false);`);
+    expect((await db.query<{ n: number }>("select count(*)::int n from comment_reactions")).rows[0].n).toBe(1);
+    await expect(db.exec(`insert into comment_reactions (comment_id, profile_id, post_id, reaction) values ('${C2}','${B}','${P}','love')`)).rejects.toThrow(/permission denied/);
+    await expect(db.exec(`update comment_reactions set reaction = 'fire'`)).rejects.toThrow(/permission denied/);
+    await db.exec(`reset role`);
+    // Removing a comment takes its replies and its reactions with it.
+    await db.exec(`delete from comments where id = '${C1}'`);
+    expect((await db.query<{ n: number }>("select count(*)::int n from comments")).rows[0].n).toBe(0);
+    expect((await db.query<{ n: number }>("select count(*)::int n from comment_reactions")).rows[0].n).toBe(0);
+  });
 });

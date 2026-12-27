@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <OfflineBar />
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-cloud/85 px-4 py-3 backdrop-blur md:static md:bg-transparent md:px-6 md:pt-6 md:backdrop-blur-none">
           {/* Phones and small tablets have no side bar, so the account chip (profile and "Log out") sits here. */}
-          <div className="min-w-0 shrink md:hidden"><AccountMenu place="top" /></div>
+          <div className="min-w-0 flex-1 md:hidden"><AccountMenu place="top" /></div>
           <Link href={`/u/${s.profile.username}`} className="hidden min-w-0 shrink items-center gap-3 md:flex">
             <span className="min-w-0">
               <span className="block text-xs text-slate">Welcome back</span>

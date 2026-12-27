@@ -25,4 +25,4 @@ ops/deployer/.env
 ops/deployer/tmp/
 
 # Local notes (not published)
-Senda_Session_Summary_*.md
+Senda_*.md

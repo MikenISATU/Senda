@@ -63,10 +63,11 @@ export function AccountMenu({ place, defaultOpen = false }: { place: "side" | "t
         </button>
       ) : (
         <button ref={chip} type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for @${username}`} onClick={() => setOpen(!open)}
-          className="flex max-w-full items-center gap-3 rounded-2xl text-left">
+          className="flex max-w-full items-center gap-2 rounded-2xl text-left">
           <span className="ring-grad"><span className="block rounded-full bg-cloud p-0.5"><Avatar src={profile.avatar_url} name={username} size={36} /></span></span>
-          <span className="min-w-0">
-            <span className="block text-xs text-slate">Welcome back</span>
+          {/* On the narrowest phones there is no room for the name beside the three header buttons; the menu shows it. */}
+          <span className="min-w-0 max-[359px]:hidden">
+            <span className="block truncate text-xs text-slate">Welcome back</span>
             <span className="block truncate font-display text-xl font-bold leading-tight">{name}</span>
           </span>
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-slate ring-1 ring-line"><MoreHorizontal size={16} aria-hidden /></span>
