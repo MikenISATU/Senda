@@ -8,7 +8,7 @@
  * key: fresh test wallets sign instead of a Senda login.
  *
  * Run: pnpm test:live
- * Needs: WEEK1_TEST_ENABLED=true, SOROBAN_HANDLE_REGISTRY_CONTRACT_ID, SOROBAN_HANDLE_REGISTRY_V1_CONTRACT_ID and
+ * Needs: WEEK1_TEST_ENABLED=true, SOROBAN_HANDLE_REGISTRY_CONTRACT_ID and
  * SOROBAN_CREATOR_PAY_CONTRACT_ID. Skipped without them. Uses free test money only.
  */
 import { randomBytes } from "node:crypto";
@@ -21,7 +21,7 @@ vi.mock("@/lib/server/supabase", () => ({
   must: <T,>(r: { data: T }) => r.data,
 }));
 
-import { buildClaimTx, buildListTx, buildPurchaseTx, buildReleaseTx, buildRepointTx, buildTakeHandleTx, buildUpdateTx, finishHandOver, handleOf, lookupHandle, newPost, prepareHandOver, readPost, readTransferCode, week1Config } from "@/lib/server/week1";
+import { buildClaimTx, buildListTx, buildPurchaseTx, buildReleaseTx, buildTakeHandleTx, buildUpdateTx, finishHandOver, handleOf, lookupHandle, newPost, prepareHandOver, readPost, readTransferCode, week1Config } from "@/lib/server/week1";
 import { getBalances } from "@/lib/stellar/account";
 import { toStroops } from "@/lib/stellar/amount";
 import { HttpError } from "@/lib/server/http";
@@ -161,34 +161,6 @@ describe.skipIf(!cfg.on)("live testnet: the Week 1 test page's calls", () => {
     expect(await lookupHandle(handle)).toMatchObject({ available: false, reserved: false, owner: null });
     expect(await handleOf(receiver.publicKey())).toBeNull();
     expect(await refusal(buildClaimTx(owner.publicKey(), handle))).toBe("That handle was given up recently and is not free yet.");
-    console.log(log.slice(-4).join("\n"));
-  });
-
-  // Skipped when the first registry's address is not set: the other tests do not need it.
-  it.skipIf(!week1Config(1).on)("keeps the first test page working on the first registry, where update points a handle at another wallet", async () => {
-    const [owner, other] = await Promise.all([fresh(), fresh()]);
-    const handle = `f_${randomBytes(6).toString("hex")}`;
-    await signAndSend(await buildClaimTx(owner.publicKey(), handle, 1), owner, `first registry: claim @${handle}`);
-    expect(await lookupHandle(handle, 1)).toMatchObject({ owner: owner.publicKey(), target: owner.publicKey() });
-    // The two registries are separate: the handle exists on the first one only.
-    expect(await handleOf(owner.publicKey(), 1)).toBe(handle);
-    expect(await handleOf(owner.publicKey(), 2)).toBeNull();
-    expect(await lookupHandle(handle, 2)).toMatchObject({ available: true, owner: null });
-
-    // update on the first registry: payments go to another wallet, the owner is unchanged.
-    await signAndSend(await buildRepointTx(owner.publicKey(), handle, other.publicKey()), owner, "first registry: update");
-    expect(await lookupHandle(handle, 1)).toMatchObject({ owner: owner.publicKey(), target: other.publicKey() });
-
-    // The hand-over works there too, and a code from one page is not a code on the other.
-    const prepared = await prepareHandOver(owner.publicKey(), handle, other.publicKey(), 1);
-    const signature = `0x${Buffer.from(owner.sign(Buffer.from(prepared.hash, "hex"))).toString("hex")}`;
-    const { code } = await finishHandOver(owner.publicKey(), prepared.entry, signature, 1);
-    expect(await refusal(buildTakeHandleTx(other.publicKey(), code, 2))).toBe("That is not a transfer code. Paste the whole code.");
-    await signAndSend((await buildTakeHandleTx(other.publicKey(), code, 1)).tx, other, "first registry: transfer");
-    expect(await lookupHandle(handle, 1)).toMatchObject({ owner: other.publicKey(), target: other.publicKey() });
-
-    await signAndSend(await buildReleaseTx(other.publicKey(), handle, 1), other, "first registry: release");
-    expect(await lookupHandle(handle, 1)).toMatchObject({ available: false, owner: null });
     console.log(log.slice(-4).join("\n"));
   });
 
