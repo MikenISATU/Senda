@@ -112,7 +112,7 @@ const manifest = {
       replaces: {
         contractId: old.contractId, wasmSha256: old.wasmSha256, deployTx: old.deployTx, deployedAt: old.deployedAt ?? prev.data.deployedAt, manifest: basename(prev.path),
         reason: REASON,
-        note: "The replaced contract is still on testnet. The app does not call it; the first Week 1 test page (/week1-test) does, so the two can be tried side by side. Handles claimed on it are not carried over.",
+        note: "The replaced contract is still on testnet and nothing in this repository calls it. Handles claimed on it were test handles and are not carried over.",
         ...(oldClaim ? { liveChecks: { handleClaim: oldClaim } } : {}),
       },
     },
