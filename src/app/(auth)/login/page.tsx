@@ -13,15 +13,25 @@ import { useSession } from "@/lib/client/session";
 /** Google sign-in is shown only once it has been switched on in Privy and in the site's settings. */
 const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED === "true";
 
+/**
+ * Where Google's own sign-in mark is looked for. The file is not part of this repository's code:
+ * it is the official asset from Google's "Sign in with Google" branding page, saved under this name, unchanged.
+ * Until the file is there, the button shows its words only.
+ */
+const GOOGLE_MARK = "/brand/google-g.svg";
+
 /** "Continue with Google". Leaves for Google's own page and comes back signed in; Senda never sees the Google password. */
 function GoogleSignIn() {
   const [err, setErr] = useState<string | null>(null);
+  const [mark, setMark] = useState(true);
   const failed = () => setErr("Google sign-in did not finish. Try again, or use your email.");
   const { initOAuth, loading } = useLoginWithOAuth({ onError: failed });
   return (
     <div className="mt-5" data-google-sign-in>
       <p className="flex items-center gap-3 text-sm text-slate" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></p>
       <button type="button" className="btn-outline mt-5 h-12 w-full rounded-xl text-base" disabled={loading} onClick={() => { setErr(null); initOAuth({ provider: "google" }).catch(failed); }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {mark && <img src={GOOGLE_MARK} alt="" width={20} height={20} className="size-5 shrink-0" onError={() => setMark(false)} data-google-mark />}
         {loading ? "Opening Google" : "Continue with Google"}
       </button>
       {err && <div className="mt-3"><Notice tone="danger">{err}</Notice></div>}
