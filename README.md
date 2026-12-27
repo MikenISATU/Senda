@@ -203,7 +203,7 @@ Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`
 - `release(handle)` gives a handle up. Nobody can claim it for 30 days, so a payment to a name someone just gave up does not reach a stranger.
 - The admin can reserve names nobody owns (`senda`, `admin`, `support` and so on) and cannot take, move or rename a handle someone owns. Upgrades wait 7 days.
 
-This registry replaced the first one (`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ`, deployed 2026-12-22) on 2026-12-25. In the first one `update` changed the address a handle pays; it now renames the handle, and a handle always pays its owner. A deployed contract cannot be edited, so the change is a new contract at a new address. The first one is still on testnet and nothing here calls it.
+This registry replaced the first one (`CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ`, deployed 2026-12-22) on 2026-12-25. In the first one `update` changed the address a handle pays; it now renames the handle, and a handle always pays its owner. A deployed contract cannot be edited, so the change is a new contract at a new address. The first one is still on testnet. The app does not call it; the first test page (`/week1-test`) does, so the two can be tried side by side. Its source is on the [`week-1`](https://github.com/MikenISATU/Senda/tree/week-1/contracts/handle_registry) branch.
 
 Both are deployed and tested on testnet. The app does not call them yet: paid posts in the app still pay a single creator through `fee_splitter`, and usernames still live in the database.
 
@@ -442,7 +442,14 @@ The registry was redeployed on 2026-12-25 so that `update` renames a handle. The
 
 ### Trying the two contracts from the app
 
-A test page at `/week1-test` calls both contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, then rename it (`update`), hand it to another person (`transfer`, which both people sign) or give it up (`release`); list a post whose price is shared between people; and buy it from a second account. It is off unless `WEEK1_TEST_ENABLED=true` and only runs on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
+Two test pages call the contracts with a signed-in person's own wallet, through the same prepare, review, sign and submit steps as every payment: claim a handle, use `update`, hand the handle to another person (`transfer`, which both people sign) or give it up (`release`); list a post whose price is shared between people; and buy it from a second account.
+
+| Page | Handle registry | What `update` does there |
+|---|---|---|
+| `/week1-testv2` | The one in use, `CBRUZ6QC...FHR5P` | Renames the handle, with 7 days between renames |
+| `/week1-test` | The first one, `CDSHYJ6F...BBXLJ` | Points the handle at another wallet |
+
+Both use the same `creator_pay`. A handle claimed on one registry does not exist on the other. The pages are off unless `WEEK1_TEST_ENABLED=true` and only run on testnet. `pnpm test:live` runs the same server code against the deployed contracts with fresh test wallets (`tests/live/week1.live.test.ts`).
 
 Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 

@@ -46,7 +46,7 @@ The deploy script: refuses non-testnet networks > runs `cargo test` (stops on fa
 | job_escrow | `CAPHY7BPH7T374NWFHZSSYEU24URTGREWW7XNSPENKALSPUJFIFVDUUN` | 2026-10-24 |
 | creator_pay (not used by the app yet) | `CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` | 2026-12-22 |
 | handle_registry (not used by the app yet) | `CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P` | 2026-12-25 |
-| first handle_registry, replaced on 2026-12-25 and not used | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
+| first handle_registry, replaced on 2026-12-25; called only by the first test page, `/week1-test` | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
 | usdc_earn_vault (not live in the app) | `CCHVH2MXKFSKC5WCWMGL3GGMPKA37UZTCJTUSLQMJDOKDFD6AOXURV67` | 2026-10-24 |
 
 Platform wallets (testnet):

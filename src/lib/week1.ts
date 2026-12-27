@@ -65,11 +65,30 @@ export type Week1State = {
   network?: string;
   contracts?: { handleRegistry: string; creatorPay: string };
   explorer?: string;
-  /** `renameAt` is when the handle can next be renamed (an ISO time), or null when it has never been renamed. It may be in the past. */
-  me?: { username: string; wallet: string | null; handle: string | null; renameAt?: string | null };
+  /** Which test page this is: 1 uses the first handle registry (`update` re-points), 2 the one in use (`update` renames). */
+  version?: Week1Version;
+  /**
+   * Page 2: `renameAt` is when the handle can next be renamed (an ISO time), or null when it has never been renamed. It may be in the past.
+   * Page 1: `pointsTo` is the wallet payments to the handle go to; `pointsToUsername` is its Senda name, when it has one.
+   */
+  me?: { username: string; wallet: string | null; handle: string | null; renameAt?: string | null; pointsTo?: string | null; pointsToUsername?: string | null };
 };
 
-export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; ownerUsername: string | null; renameAt?: string | null };
+/**
+ * The two Week 1 test pages. They share creator_pay and differ only in the handle registry they call:
+ *   1  /week1-test     the first registry, where `update` points a handle at another wallet
+ *   2  /week1-testv2   the registry in use, where `update` renames a handle (7 days between renames)
+ */
+export type Week1Version = 1 | 2;
+export const WEEK1_PATH: Record<Week1Version, string> = { 1: "/week1-test", 2: "/week1-testv2" };
+
+export type Week1Handle = {
+  handle: string; available: boolean; reserved: boolean; owner: string | null; ownerUsername: string | null;
+  /** Page 2 only. */
+  renameAt?: string | null;
+  /** Page 1 only: where the handle points, which there can differ from its owner. */
+  target?: string | null; targetUsername?: string | null;
+};
 
 /**
  * A hand-over waiting for its owner's approval. `hash` is what the owner's wallet signs: an approval of
