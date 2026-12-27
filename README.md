@@ -383,6 +383,7 @@ The app runs with only the Supabase and Privy keys. Each setting below adds one 
 | `SUPABASE_JWT_SECRET` | Live updates: chat messages, typing dots, the "seen" checks and the bell | The app checks for news every few seconds, and typing is not shown |
 | `FAUCET_TREASURY_SECRET` | Swaps at the market price on testnet | Swaps use the test exchange |
 | `TRUSTLESS_WORK_API_KEY` (free) | Milestone jobs | Jobs work as before, without milestones |
+| `NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED=true` | "Continue with Google" on the sign-in page (Google must be switched on in Privy first) | Sign-in is by email code only |
 
 Reflector prices need no setup on testnet.
 

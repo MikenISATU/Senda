@@ -154,3 +154,66 @@ describe("Settings", () => {
     expect(markup).not.toContain("GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA");
   });
 });
+
+describe("Account menu (log out on every screen size)", () => {
+  it("shows who is signed in on the chip, on wide screens and on phones", async () => {
+    const { AccountMenu } = await import("@/components/app/AccountMenu");
+    for (const place of ["side", "top"] as const) {
+      const markup = renderToStaticMarkup(createElement(AccountMenu, { place }));
+      expect(markup).toContain(`data-account-menu="${place}"`);
+      expect(markup).toContain('aria-label="Account menu for @miken"');
+      expect(markup).toContain('aria-expanded="false"');
+      expect(text(markup)).toContain("Miken");
+      // Closed until tapped.
+      expect(markup).not.toContain('role="menu"');
+    }
+  });
+
+  it("opens to the account and a log out button, and offers no way to add another account", async () => {
+    const { AccountMenu } = await import("@/components/app/AccountMenu");
+    for (const place of ["side", "top"] as const) {
+      const markup = renderToStaticMarkup(createElement(AccountMenu, { place, defaultOpen: true }));
+      const t = text(markup);
+      expect(markup).toContain('role="menu"');
+      expect(markup).toContain('href="/u/miken"');
+      expect(markup).toMatch(/<button[^>]*role="menuitem"[^>]*>.*Log out @miken.*<\/button>/);
+      expect(t).not.toMatch(/add an existing account/i);
+    }
+  });
+});
+
+describe("Test money panel", () => {
+  const status = {
+    enabled: true, network: "testnet", accountExists: true, hasUsdcTrustline: true, signup: { xlm: true, usdc: true },
+    nextRepeatAt: { XLM: null, USDC: null }, amounts: { repeatXlm: 20, repeatUsdc: 2, signupUsdc: 2 }, circleFaucet: true, recent: [],
+  };
+  const render = async (props: Record<string, unknown> = {}) => {
+    const { FaucetPanel } = await import("@/components/app/FaucetPanel");
+    return renderToStaticMarkup(createElement(FaucetPanel, props));
+  };
+
+  it("offers Circle's faucet with the person's own address, once the wallet can hold dollars", async () => {
+    answers["/api/faucet"] = status;
+    const markup = await render();
+    const t = text(markup);
+    expect(t).toContain("Claim test USDC from Circle");
+    expect(t).toContain("Stellar Testnet");
+    expect(markup).toContain('href="https://faucet.circle.com/"');
+    expect(markup).toContain('rel="noreferrer"');
+    expect(markup).toMatch(/data-circle-address="true"[^>]*>GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA</);
+    // Senda's own daily claim is still there.
+    expect(t).toContain("Claim 2 USDC");
+  });
+
+  it("leaves Circle's faucet out until dollars are turned on, since the wallet could not receive it", async () => {
+    answers["/api/faucet"] = { ...status, hasUsdcTrustline: false, signup: { xlm: true, usdc: false } };
+    expect(text(await render())).not.toContain("Claim test USDC from Circle");
+  });
+
+  it("leaves it out when the app is not using Circle's test USDC, and in the short onboarding version", async () => {
+    answers["/api/faucet"] = { ...status, circleFaucet: false };
+    expect(text(await render())).not.toContain("Claim test USDC from Circle");
+    answers["/api/faucet"] = status;
+    expect(text(await render({ compact: true }))).not.toContain("Claim test USDC from Circle");
+  });
+});

@@ -20,6 +20,8 @@ type SessionState = {
   supabaseToken: string | null;
   api: <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
   refresh: () => Promise<void>;
+  /** Runs the account set-up again after it failed, without a page reload. */
+  retry: () => void;
   login: () => void;
   logout: () => Promise<void>;
 };
@@ -55,10 +57,12 @@ async function withRetry<T>(step: () => Promise<T>, tries = 3): Promise<T> {
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const { ready, authenticated, user, getAccessToken, login, logout: privyLogout } = usePrivy();
   const { createWallet } = useCreateWallet();
-  const [s, setS] = useState<Omit<SessionState, "api" | "refresh" | "login" | "logout">>({
+  const [s, setS] = useState<Omit<SessionState, "api" | "refresh" | "retry" | "login" | "logout">>({
     status: "loading", error: null, profile: null, wallet: null, config: null, supabaseToken: null,
   });
   const provisioning = useRef(false);
+  /** Goes up by one each time the person asks to try the set-up again. */
+  const [attempt, setAttempt] = useState(0);
   /** The Privy user this session was last set up for, so the work is not repeated every time Privy refreshes its user object. */
   const setUpFor = useRef<string | null>(null);
 
@@ -108,7 +112,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         provisioning.current = false;
       }
     })();
-  }, [ready, authenticated, user, api, createWallet]);
+  }, [ready, authenticated, user, api, createWallet, attempt]);
 
   // The chat connection uses a token that lasts an hour. Renew it quietly while the app stays open.
   useEffect(() => {
@@ -122,6 +126,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       ...s,
       api,
       refresh,
+      retry: () => setAttempt((n) => n + 1),
       login,
       logout: async () => {
         await privyLogout();

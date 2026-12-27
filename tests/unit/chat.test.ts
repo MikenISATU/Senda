@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newestFromOthers, seenByOthers, typingLabel, typingNow, TYPING_SHOWN_FOR_MS } from "@/lib/chat";
+import { keepUnsent, newestFromOthers, seenByOthers, typingLabel, typingNow, TYPING_SHOWN_FOR_MS } from "@/lib/chat";
 
 describe("chat: seen", () => {
   const sent = "2026-12-12T09:00:00.000Z";
@@ -45,5 +45,47 @@ describe("chat: typing", () => {
     expect(typingLabel(["ana", "ben", "cy"])).toBe("Several people are typing");
     expect(typingLabel([null])).toBe("Someone is typing");
     expect(typingLabel([])).toBe("");
+  });
+});
+
+describe("chat: a message is shown the moment it is sent", () => {
+  const m = (id: string, sender_id: string, body: string) => ({ id, sender_id, body });
+  const waiting = (id: string, body: string, after: string | null) => ({ id, sender_id: "me", body, sending: true, after });
+  const fresh = [m("1", "them", "hi"), m("2", "me", "hello")];
+
+  it("a fresh list is used as it is when nothing is on its way", () => {
+    expect(keepUnsent(fresh, fresh, "me")).toEqual(fresh);
+    expect(keepUnsent(fresh, undefined, "me")).toEqual(fresh);
+  });
+
+  it("a message still on its way stays at the end of a fresh list", () => {
+    const out = waiting("sending-a", "on my way", "2");
+    expect(keepUnsent(fresh, [...fresh, out], "me")).toEqual([...fresh, out]);
+  });
+
+  it("it is dropped once the fresh list has it, so it never shows twice", () => {
+    const out = waiting("sending-a", "on my way", "2");
+    const landed = [...fresh, m("3", "me", "on my way")];
+    expect(keepUnsent(landed, [...fresh, out], "me")).toEqual(landed);
+  });
+
+  it("an older message with the same words does not count as the new one", () => {
+    // "hello" was already sent (id 2). Sending "hello" again must stay on screen until the second one arrives.
+    const again = waiting("sending-b", "hello", "2");
+    expect(keepUnsent(fresh, [...fresh, again], "me")).toEqual([...fresh, again]);
+    const landed = [...fresh, m("3", "me", "hello")];
+    expect(keepUnsent(landed, [...fresh, again], "me")).toEqual(landed);
+  });
+
+  it("the same words from someone else do not count either", () => {
+    const out = waiting("sending-a", "ok", "2");
+    const theirs = [...fresh, m("3", "them", "ok")];
+    expect(keepUnsent(theirs, [...fresh, out], "me")).toEqual([...theirs, out]);
+  });
+
+  it("two messages with the same words are matched one to one", () => {
+    const one = waiting("sending-a", "ok", "2"), two = waiting("sending-b", "ok", "2");
+    const oneLanded = [...fresh, m("3", "me", "ok")];
+    expect(keepUnsent(oneLanded, [...fresh, one, two], "me")).toEqual([...oneLanded, two]);
   });
 });
