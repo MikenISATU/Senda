@@ -61,6 +61,16 @@ All three have the testnet USDC trustline. Full records, transaction hashes and 
 
 `creator_pay` and `handle_registry` were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in either contract. Their admin is the deployer wallet above.
 
+## Refilling the faucet wallet with test USDC
+
+Circle's public faucet is one source of test USDC. When it is unavailable, the test network's own exchange is another: it holds a large XLM and USDC pool, and Friendbot gives test XLM for free.
+
+```bash
+node ops/deployer/scripts/topup-usdc-testnet.mjs GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO
+```
+
+The script makes a throw-away test account, has Friendbot fund it, swaps the XLM for USDC on the test network's exchange and delivers the USDC to the address given (here the treasury, which is also the faucet wallet). It reads no secret: the only key it uses is the throw-away account's, kept in memory for the run. Its addresses are testnet's, so it cannot touch mainnet. An optional second argument sets how much XLM to swap (default 9000).
+
 ## creator_pay and handle_registry
 
 ```bash
