@@ -136,9 +136,10 @@ export function Week1Test({ version, onVersion }: { version: Week1Version; onVer
               {handleBad ?? (!typedHandle ? "3 to 20 letters, numbers or underscores." : !found ? "Checking the registry..." : found.available ? <>@{found.handle} is free.</> : found.reserved ? <>@{found.handle} is reserved and cannot be claimed.</> : !found.owner ? <>@{found.handle} was given up recently and is not free yet.</> : <>@{found.handle} is held by {found.ownerUsername ? <b className="text-ink">@{found.ownerUsername}</b> : "wallet"} <span className="tabular">{shortAddr(found.owner)}</span>{version === 1 && found.target && found.target !== found.owner ? <> and points to <span className="tabular">{shortAddr(found.target)}</span></> : null}.</>)}
             </p>
           </form>
-          {mine && me?.wallet
-            ? <HandleTools version={version} handle={mine} wallet={me.wallet} renameAt={me.renameAt ?? null} pointsTo={me.pointsTo ?? null} pointsToUsername={me.pointsToUsername ?? null} record={record} onChanged={handleChanged} />
-            : <TakeHandle version={version} record={record} onChanged={handleChanged} />}
+          {/* A wallet without a handle can accept one from someone. */}
+          {!mine && <TakeHandle version={version} record={record} onChanged={handleChanged} />}
+          {/* Update, transfer and release are always shown, switched off until this wallet holds a handle on this registry. */}
+          {me?.wallet && <HandleTools version={version} handle={mine ?? null} wallet={me.wallet} renameAt={me.renameAt ?? null} pointsTo={me.pointsTo ?? null} pointsToUsername={me.pointsToUsername ?? null} record={record} onChanged={handleChanged} />}
         </section>
 
         {/* ───────── 2 ───────── */}

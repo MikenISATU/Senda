@@ -60,13 +60,28 @@ describe("Week 1 test page, on the registry in use (update renames)", () => {
     expect(text(await html("@/app/(app)/week1-test/page"))).toContain("Your wallet holds @miken on the registry.");
   });
 
-  it("offers a person without a handle a place to accept one, and nothing to manage", async () => {
+  it("shows a person without a handle the three actions switched off, and a place to accept one", async () => {
     answers["/api/week1?v=2"] = on;
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
     expect(t).toContain("Accept a handle from someone");
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Accept the handle<\/button>/);
-    for (const words of ["Manage @", "Give it to another person", "Give it up"]) expect(t).not.toContain(words);
+    // update (rename), transfer and release are on screen, so this registry can be compared with the other one.
+    expect(markup).toContain('data-handle-tools="locked"');
+    for (const words of ["Manage your handle", "Your wallet holds no handle on this registry yet. Claim one above and these three actions switch on.", "Change your handle", "Rename", "Give it to another person", "Start the hand-over", "Give it up", "Give up your handle"]) expect(t).toContain(words);
+    // Nothing in them can be used until a handle is held: the whole group is switched off.
+    expect(markup).toMatch(/<fieldset[^>]*disabled=""/);
+    expect(t).not.toContain("Manage @");
+  });
+
+  it("switches the three actions on once the wallet holds a handle", async () => {
+    answers["/api/week1?v=2"] = { ...on, me: { ...on.me, handle: "miken", renameAt: null } };
+    const markup = await html("@/app/(app)/week1-test/page");
+    expect(markup).toContain('data-handle-tools="open"');
+    expect(markup).not.toMatch(/<fieldset[^>]*disabled=""/);
+    expect(text(markup)).not.toContain("Your wallet holds no handle on this registry yet");
+    // A wallet that holds a handle is not offered someone else's.
+    expect(text(markup)).not.toContain("Accept a handle from someone");
   });
 
   it("lets the holder of a handle rename it, hand it over or give it up", async () => {
@@ -128,7 +143,13 @@ describe("Week 1 test page, on the first registry (update forwards payments)", (
     // The same person holds @miken on the registry in use and nothing on the first one.
     answers["/api/week1?v=2"] = { ...first, version: 2, me: { ...first.me, handle: "miken" } };
     answers["/api/week1?v=1"] = first;
-    expect(text(await render())).not.toContain("Your wallet holds @miken");
+    const markup = await render();
+    const t = text(markup);
+    expect(t).not.toContain("Your wallet holds @miken");
+    // On the first registry the three actions are still shown, switched off, with forwarding in place of rename.
+    expect(markup).toContain('data-handle-tools="locked"');
+    for (const words of ["Manage your handle", "Point it at another person's wallet", "Change where it points", "Give it to another person", "Give up your handle"]) expect(t).toContain(words);
+    expect(t).not.toContain("Change your handle");
   });
 });
 

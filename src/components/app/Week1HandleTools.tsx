@@ -25,9 +25,15 @@ const AtField = ({ id, value, onChange, describedBy, placeholder = "username" }:
  * renames the handle, on page 1 (the first registry) it points the handle at another wallet.
  * Update and release are one signature each and go through the usual review screen.
  * Transfer needs both people, so the holder approves here first and the other person accepts with a code.
+ *
+ * The three actions are shown on both registries even before a handle is held, switched off and with a line
+ * saying why, so the two registries can be compared at a glance. They switch on once the wallet holds a handle
+ * on the registry being looked at.
  */
 export function HandleTools({ version, handle, wallet, renameAt, pointsTo, pointsToUsername, record, onChanged }: {
-  version: Week1Version; handle: string; wallet: string;
+  version: Week1Version;
+  /** The handle this wallet holds on this registry, or null when it holds none yet (the actions are then switched off). */
+  handle: string | null; wallet: string;
   /** Page 2: when the handle can next be renamed. */
   renameAt: string | null;
   /** Page 1: the wallet the handle points at, and its Senda name when it has one. */
@@ -64,6 +70,9 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
     } catch (e) { setProblem(friendlyError(e).message || "Nothing was approved. Try again."); }
     finally { setBusy(false); }
   };
+  const locked = !handle;
+  /** How the handle is named in the help lines: its own name once held, plain words before. */
+  const at = handle ? `@${handle}` : "your handle";
   const wanted = tidyHandle(newName);
   // The registry allows a rename straight after a claim, then again 7 days after the last one.
   const waitUntil = renameAt && new Date(renameAt).getTime() > Date.now() ? new Date(renameAt) : null;
@@ -71,16 +80,19 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
   const copy = async () => { if (!made) return; try { await navigator.clipboard.writeText(made.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* the code stays on screen to copy by hand */ } };
 
   return (
-    <div className="space-y-5 rounded-2xl border border-line p-4" data-handle-tools>
+    <div className="space-y-5 rounded-2xl border border-line p-4" data-handle-tools={locked ? "locked" : "open"}>
       <div>
-        <h3 className="font-semibold">Manage @{handle}</h3>
-        {version === 1 && (
+        <h3 className="font-semibold">Manage {at}</h3>
+        {locked && <p className="mt-1 text-sm text-slate" data-tools-locked>Your wallet holds no handle on this registry yet. Claim one above and these three actions switch on.</p>}
+        {version === 1 && handle && (
           <p className="mt-1 text-sm text-slate" data-points-to>
             Payments to @{handle} go to {!pointsTo || pointsTo === wallet ? "your wallet" : <>{pointsToUsername ? <b className="text-ink">@{pointsToUsername}</b> : "wallet"} <span className="tabular">{shortAddr(pointsTo)}</span></>}.
           </p>
         )}
       </div>
 
+      {/* A switched-off fieldset switches off every box and button inside it, for the keyboard and screen readers too. */}
+      <fieldset disabled={locked} className={`m-0 min-w-0 space-y-5 border-0 p-0 ${locked ? "opacity-60" : ""}`}>
       {version === 1 ? (
         <form className="space-y-2" data-handle-update onSubmit={(e) => { e.preventDefault(); if (!tidyHandle(pointAt)) return; run(() => api<PreparedIntent>("/api/week1", { body: { v: 1, action: "repoint", username: pointAt } }), { onConfirmed: (s) => { record(`Pointed @${handle} at @${tidyHandle(pointAt)}`)(s); setPointAt(""); onChanged(); } }); }}>
           <label className="label" htmlFor="w1-up">Point it at another person&apos;s wallet</label>
@@ -88,7 +100,7 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
             <AtField id="w1-up" value={pointAt} onChange={setPointAt} describedBy="w1-up-help" />
             <button className="btn-outline" disabled={!tidyHandle(pointAt)}>Change where it points</button>
           </div>
-          <p id="w1-up-help" className="hint">This is <span className="tabular">update</span> on the first registry. Only where payments go changes. You still own @{handle}. Type your own username to point it back at yourself.</p>
+          <p id="w1-up-help" className="hint">This is <span className="tabular">update</span> on the first registry. Only where payments go changes. You still own {at}. Type your own username to point it back at yourself.</p>
         </form>
       ) : (
         <form className="space-y-2" data-handle-update onSubmit={(e) => { e.preventDefault(); if (renameBlock) return; run(() => api<PreparedIntent>("/api/week1", { body: { v: 2, action: "update", handle: wanted } }), { onConfirmed: (s) => { record(`Renamed @${handle} to @${wanted}`)(s); setNewName(""); onChanged(); } }); }}>
@@ -100,7 +112,7 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
           <p id="w1-up-help" className={`hint ${wanted && renameBlock ? "text-danger" : ""}`} data-rename-help>
             {waitUntil
               ? <>You renamed this handle recently. You can rename it again on {waitUntil.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.</>
-              : wanted && renameBlock ? renameBlock : <>Nobody can claim @{handle} for 30 days after you leave it, including you. After a rename you wait 7 days before the next one.</>}
+              : wanted && renameBlock ? renameBlock : <>This is <span className="tabular">update</span> on the registry in use. Nobody can claim {at} for 30 days after you leave it, including you. After a rename you wait 7 days before the next one.</>}
           </p>
         </form>
       )}
@@ -139,7 +151,7 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
 
       <div className="space-y-2" data-handle-release>
         <p className="label">Give it up</p>
-        {!sure ? <button type="button" className="btn-outline" onClick={() => setSure(true)}>Give up @{handle}</button> : (
+        {!sure ? <button type="button" className="btn-outline" onClick={() => setSure(true)}>Give up {at}</button> : (
           <div className="space-y-3 rounded-2xl bg-danger-soft p-4" role="group" aria-label={`Give up @${handle}`}>
             <p className="text-sm text-danger"><b>Nobody can claim @{handle} for 30 days, including you.</b> Your wallet can claim a different handle straight away.</p>
             <div className="flex flex-wrap gap-2">
@@ -149,6 +161,7 @@ export function HandleTools({ version, handle, wallet, renameAt, pointsTo, point
           </div>
         )}
       </div>
+      </fieldset>
     </div>
   );
 }
