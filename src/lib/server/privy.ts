@@ -36,12 +36,15 @@ export type PrivyIdentity = { email: string | null; stellarWallets: { address: s
 export async function getPrivyIdentity(privyUserId: string): Promise<PrivyIdentity> {
   const user = await privy().users()._get(privyUserId);
   let email: string | null = null;
+  // People who sign in with Google have no email account in Privy; the address comes with the Google account.
+  let googleEmail: string | null = null;
   const stellarWallets: PrivyIdentity["stellarWallets"] = [];
   for (const a of user.linked_accounts as unknown as Array<Record<string, unknown>>) {
     if (a.type === "email" && typeof a.address === "string") email = a.address;
+    if (a.type === "google_oauth" && typeof a.email === "string") googleEmail = a.email;
     if (a.type === "wallet" && a.chain_type === "stellar" && typeof a.address === "string") {
       stellarWallets.push({ address: a.address, walletId: (a.id as string | null) ?? null });
     }
   }
-  return { email, stellarWallets };
+  return { email: email ?? googleEmail, stellarWallets };
 }

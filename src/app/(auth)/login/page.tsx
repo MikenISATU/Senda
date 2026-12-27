@@ -2,13 +2,33 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useLoginWithEmail } from "@privy-io/react-auth";
+import { useLoginWithEmail, useLoginWithOAuth } from "@privy-io/react-auth";
 import { Suspense, useEffect, useState } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
 import { FeatureDemo } from "@/components/landing/FeatureDemo";
 import { Notice, Spinner } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
+
+/** Google sign-in is shown only once it has been switched on in Privy and in the site's settings. */
+const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED === "true";
+
+/** "Continue with Google". Leaves for Google's own page and comes back signed in; Senda never sees the Google password. */
+function GoogleSignIn() {
+  const [err, setErr] = useState<string | null>(null);
+  const failed = () => setErr("Google sign-in did not finish. Try again, or use your email.");
+  const { initOAuth, loading } = useLoginWithOAuth({ onError: failed });
+  return (
+    <div className="mt-5" data-google-sign-in>
+      <p className="flex items-center gap-3 text-sm text-slate" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></p>
+      <button type="button" className="btn-outline mt-5 h-12 w-full rounded-xl text-base" disabled={loading} onClick={() => { setErr(null); initOAuth({ provider: "google" }).catch(failed); }}>
+        {loading ? "Opening Google" : "Continue with Google"}
+      </button>
+      {err && <div className="mt-3"><Notice tone="danger">{err}</Notice></div>}
+      <p className="hint">Joined with your email before? Keep using your email. Google opens its own account.</p>
+    </div>
+  );
+}
 
 function EmailSignIn() {
   const { sendCode, loginWithCode, state } = useLoginWithEmail();
@@ -26,6 +46,7 @@ function EmailSignIn() {
 
   if (step === "email") {
     return (
+      <>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(async () => { await sendCode({ email: email.trim() }); setStep("code"); }); }}>
         <div>
           <label className="label" htmlFor="email">Email</label>
@@ -34,6 +55,8 @@ function EmailSignIn() {
         {err && <Notice tone="danger">{err}</Notice>}
         <button className="btn-ink h-12 w-full rounded-xl text-base" disabled={busy || !email}>{busy ? "Sending code" : "Continue"}</button>
       </form>
+      {GOOGLE && <GoogleSignIn />}
+      </>
     );
   }
 
@@ -89,14 +112,23 @@ function LoginInner() {
         </Link>
         <div className="glass glass-blur relative z-10 mx-auto my-auto w-full max-w-[460px] rounded-[1.75rem] p-6 md:p-9" data-login-card>
           <h2 className="text-4xl font-semibold">Welcome to Senda</h2>
-          <p className="mt-2 text-slate">Sign in or create your account with your email. One step for both.</p>
+          <p className="mt-2 text-slate">Sign in or create your account with your email{GOOGLE ? " or Google" : ""}. One step for both.</p>
           <div className="mt-8">
             {s.status === "signed-out" && <EmailSignIn />}
             {(s.status === "loading" || s.status === "provisioning" || s.status === "ready") && <Spinner label={s.status === "provisioning" ? "Setting up your account" : "Loading"} />}
             {s.status === "loading" && slow && (
               <div className="mt-4"><Notice tone="warn">Sign-in is taking longer than usual. Refresh the page. If it keeps happening, the site's address may not be allowed in the sign-in settings yet.</Notice></div>
             )}
-            {s.status === "error" && <Notice tone="danger">{s.error}</Notice>}
+            {s.status === "error" && (
+              <div data-login-error>
+                <Notice tone="danger">{s.error}</Notice>
+                {/* The person is signed in but the account set-up stopped. Both ways out are offered, so nobody is left stuck here. */}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" className="btn-ink h-11 rounded-xl px-5" onClick={s.retry}>Try again</button>
+                  <button type="button" className="btn-outline h-11 rounded-xl px-5" onClick={() => { s.logout().catch(() => null); }}>Use a different email</button>
+                </div>
+              </div>
+            )}
           </div>
           <p className="mt-8 text-sm text-slate">Your account and wallet are made for you. Only you can approve a payment.</p>
         </div>

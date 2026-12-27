@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Keypair, TransactionBuilder, Account, Operation } from "@stellar/stellar-sdk";
 import { getBalances } from "@/lib/stellar/account";
 import { toSdkAmount, toStroops } from "@/lib/stellar/amount";
-import { asset, horizon, network, type AssetCode } from "@/lib/stellar/network";
+import { asset, horizon, network, TESTNET_USDC_ISSUER, type AssetCode } from "@/lib/stellar/network";
 import { submitClassic } from "@/lib/stellar/tx";
 import type { Caller } from "./auth";
 import { env } from "./env";
@@ -19,6 +19,8 @@ export type FaucetStatus = {
   signup: { xlm: boolean; usdc: boolean };
   nextRepeatAt: { XLM: string | null; USDC: string | null };
   amounts: { repeatXlm: number; repeatUsdc: number; signupUsdc: number };
+  /** True when the USDC this app uses is Circle's own test USDC, so Circle's public faucet can top this wallet up. */
+  circleFaucet: boolean;
   recent: { id: string; asset: string; amount: string; kind: string; status: string; tx_hash: string | null; created_at: string }[];
 };
 
@@ -68,6 +70,8 @@ export async function faucetStatus(c: Caller): Promise<FaucetStatus> {
     signup: { xlm: ok.some((r) => r.kind === "signup" && r.asset === "XLM"), usdc: ok.some((r) => r.kind === "signup" && r.asset === "USDC") },
     nextRepeatAt: { XLM: next("XLM"), USDC: next("USDC") },
     amounts: { repeatXlm: e.FAUCET_XLM_CLAIM_AMOUNT, repeatUsdc: e.FAUCET_USDC_CLAIM_AMOUNT, signupUsdc: e.FAUCET_USDC_NEW_USER_AMOUNT },
+    // Only on the test network, and only if the app is set to Circle's test USDC: USDC from any other issuer is a different asset.
+    circleFaucet: network().isTestnet && network().usdcIssuer === TESTNET_USDC_ISSUER,
     recent: rows,
   };
 }

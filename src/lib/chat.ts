@@ -41,3 +41,25 @@ export function newestFromOthers(messages: { sender_id: string | null; created_a
   for (const m of messages) if (m.sender_id && m.sender_id !== me && (!newest || m.created_at > newest)) newest = m.created_at;
   return newest;
 }
+
+/** What the chat needs to know about a message to tell whether one still on its way has arrived. */
+export type ChatLine = { id: string; sender_id: string | null; body: string; sending?: boolean; after?: string | null };
+
+/**
+ * A message is shown the moment "Send" is pressed, before the server has answered.
+ * When a fresh list arrives from the server, messages still on their way are kept at the end of it,
+ * unless the list already has them (the same words from me, after the message that was newest when
+ * I pressed Send). Without this, a message would blink away and back, or show twice.
+ */
+export function keepUnsent<T extends ChatLine>(fresh: T[], shown: T[] | undefined | null, me: string | null | undefined): T[] {
+  const waiting = (shown ?? []).filter((m) => m.sending);
+  if (!waiting.length) return fresh;
+  const taken = new Set<string>();
+  const still = waiting.filter((w) => {
+    const from = w.after ? fresh.findIndex((m) => m.id === w.after) + 1 : 0;
+    const landed = fresh.slice(from).find((m) => m.sender_id === (me ?? null) && m.body === w.body && !taken.has(m.id));
+    if (landed) taken.add(landed.id);
+    return !landed;
+  });
+  return [...fresh, ...still];
+}

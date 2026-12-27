@@ -11,6 +11,7 @@ import { Skeleton, Splash } from "@/components/ui/Loading";
 import { badgeText, useUnread } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
 import { Logo } from "@/components/Logo";
+import { AccountMenu } from "./AccountMenu";
 import { JobSearch } from "./JobSearch";
 import { PeopleSearch } from "./PeopleSearch";
 import { useCurrency, usePrices } from "@/lib/client/prices";
@@ -60,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-[1480px]">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
 
-      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col px-4 py-6 md:flex lg:w-[256px]">
+      <aside className="sticky top-0 z-30 hidden h-dvh w-[232px] shrink-0 flex-col px-4 py-6 md:flex lg:w-[256px]">
         <Link href="/home" className="mb-8 flex items-center gap-2.5 px-3 font-display text-2xl font-bold">
           <span className="inline-flex rounded-[9px] ring-1 ring-line"><Logo size={30} /></span> Senda
         </Link>
@@ -77,20 +78,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <Link href="/home#compose" className="btn-primary mt-6 h-12 rounded-2xl"><Plus size={18} aria-hidden /> Post</Link>
-        <Link href={`/u/${s.profile.username}`} className="mt-auto flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-line hover:ring-cobalt">
-          <span className="ring-grad"><span className="block rounded-full bg-white p-0.5"><Avatar src={s.profile.avatar_url} name={s.profile.username} size={36} /></span></span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold">{s.profile.display_name}</span>
-            <span className="block truncate text-sm text-slate">@{s.profile.username}</span>
-          </span>
-        </Link>
+        {/* Wide screens: the account chip. It opens a menu with the profile and "Log out". */}
+        <AccountMenu place="side" />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineBar />
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-cloud/85 px-4 py-3 backdrop-blur md:static md:bg-transparent md:px-6 md:pt-6 md:backdrop-blur-none">
-          <Link href={`/u/${s.profile.username}`} className="flex min-w-0 shrink items-center gap-3">
-            <span className="ring-grad md:hidden"><span className="block rounded-full bg-cloud p-0.5"><Avatar src={s.profile.avatar_url} name={s.profile.username} size={36} /></span></span>
+          {/* Phones and small tablets have no side bar, so the account chip (profile and "Log out") sits here. */}
+          <div className="min-w-0 shrink md:hidden"><AccountMenu place="top" /></div>
+          <Link href={`/u/${s.profile.username}`} className="hidden min-w-0 shrink items-center gap-3 md:flex">
             <span className="min-w-0">
               <span className="block text-xs text-slate">Welcome back</span>
               <span className="block truncate font-display text-xl font-bold leading-tight">{name}</span>

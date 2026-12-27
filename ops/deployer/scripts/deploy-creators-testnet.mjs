@@ -137,7 +137,7 @@ const manifest = {
       ...registry,
       constructor: { admin: ADMIN, reserved: RESERVED },
       onChainConfig: regConfig,
-      permissions: "admin: reserve or free names nobody owns, two-step handover of the admin role, upgrade after a 7-day timelock. No function lets the admin take, move or re-point a handle someone owns. owner: update the target, transfer (new owner signs too), release.",
+      permissions: "admin: reserve or free names nobody owns, two-step handover of the admin role, upgrade after a 7-day timelock. No function lets the admin take, move or rename a handle someone owns. owner: update (rename), transfer (new owner signs too), release.",
     },
   },
 };

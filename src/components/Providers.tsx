@@ -15,6 +15,9 @@ if (RAW_CLIENT_ID && !CLIENT_ID && typeof window !== "undefined") {
   console.warn('NEXT_PUBLIC_PRIVY_CLIENT_ID is ignored: it should start with "client-". Leave it blank unless you created an app client in Privy.');
 }
 
+// Google sign-in only works once it is switched on in the Privy dashboard, so it is off unless this is set.
+const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED === "true";
+
 export function Providers({ children }: { children: React.ReactNode }) {
   if (!APP_ID) return <SetupNeeded />;
   return (
@@ -22,7 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       appId={APP_ID}
       {...(CLIENT_ID ? { clientId: CLIENT_ID } : {})}
       config={{
-        loginMethods: ["email"],
+        loginMethods: GOOGLE ? ["email", "google"] : ["email"],
         appearance: { theme: "light", accentColor: "#4169F5", logo: "/icon.svg", landingHeader: "Sign in to Senda", showWalletLoginFirst: false },
       }}
     >

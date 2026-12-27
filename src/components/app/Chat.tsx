@@ -2,7 +2,7 @@
 
 import { ActionError } from "@/components/ui/Dialogs";
 import { ListSkeleton } from "@/components/ui/Loading";
-import { Check, CheckCheck, CheckCircle2, FileCheck2, HandCoins, Paperclip, Send, X } from "lucide-react";
+import { Check, CheckCheck, CheckCircle2, Clock, FileCheck2, HandCoins, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice, timeAgo } from "@/components/ui/bits";
@@ -11,14 +11,15 @@ import { supabaseLive } from "@/lib/client/supabase";
 import type { PreparedIntent, PublicProfile } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
 import { uploadFile } from "@/lib/client/upload";
-import { newestFromOthers, seenByOthers, typingLabel, typingNow, TYPING_SEND_EVERY_MS, TYPING_SHOWN_FOR_MS, type ChatRead } from "@/lib/chat";
+import { keepUnsent, newestFromOthers, seenByOthers, typingLabel, typingNow, TYPING_SEND_EVERY_MS, TYPING_SHOWN_FOR_MS, type ChatRead } from "@/lib/chat";
 import { tidyAmounts } from "@/lib/stellar/amount";
 import type { ReactionCount, ReactionKey } from "@/lib/reactions";
 import { applyReaction, ReactionChips, ReactionPicker } from "./Reactions";
 
 type Att = { id: string; file_name: string; mime: string; size_bytes: number; sha256: string | null; is_evidence: boolean };
 type PayReq = { id: string; requester_id: string; payer_id: string; asset: "XLM" | "USDC"; amount: string; note: string; status: "open" | "paid" | "declined" | "cancelled"; tx_hash: string | null };
-type M = { id: string; sender_id: string | null; kind: "text" | "proof" | "system" | "request"; body: string; created_at: string; attachments: Att[]; request?: PayReq | null; reactions?: ReactionCount[] };
+// "sending" marks a message shown the moment Send is pressed, before the server has saved it. "after" is the message that was newest then.
+type M = { id: string; sender_id: string | null; kind: "text" | "proof" | "system" | "request"; body: string; created_at: string; attachments: Att[]; request?: PayReq | null; reactions?: ReactionCount[]; sending?: boolean; after?: string | null };
 type R = { conversation: { id: string; kind: string; job_id: string | null; jobs: { title: string; status: string } | null }; members: PublicProfile[]; reads?: ChatRead[]; messages: M[] };
 type LiveChannel = { send: (m: { type: "broadcast"; event: string; payload: Record<string, unknown> }) => Promise<unknown> };
 
@@ -56,7 +57,8 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
     const onScreen = typeof document === "undefined" || document.visibilityState === "visible";
     try {
       const r = await api<R>(`/api/conversations/${id}/messages${onScreen ? "" : "?seen=0"}`);
-      setData(r); loaded.current = true;
+      // Messages still on their way stay on screen while the list is refreshed.
+      setData((d) => ({ ...r, messages: keepUnsent(r.messages, d?.messages, profile?.id) })); loaded.current = true;
       // Tell the sender once per new message that it has been seen, so their check updates at once.
       const newest = onScreen ? newestFromOthers(r.messages, profile?.id) : null;
       if (newest && newest !== toldSeen.current) {
@@ -152,15 +154,37 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
-  async function send(e: React.FormEvent) {
+  // Messages are sent one after another, in the order they were written.
+  const outbox = useRef<Promise<void>>(Promise.resolve());
+
+  /**
+   * The message goes on screen and the box empties the moment Send is pressed; the server is told in the background.
+   * If the server says no, the message comes off the screen, the words go back in the box and the reason is shown.
+   */
+  function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim() && !pending.length) return;
-    setBusy(true);
-    try {
-      await api(`/api/conversations/${id}/messages`, { body: { body: text, attachmentIds: pending.map((p) => p.id) } });
-      if (profile?.id && lastTypingSent.current) { lastTypingSent.current = 0; signal("typing", { by: profile.id, on: false }); }
-      setText(""); setPending([]); load();
-    } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+    const words = text.trim(), files = pending;
+    if (!words && !files.length) return;
+    const temp: M = {
+      id: `sending-${crypto.randomUUID()}`, sender_id: profile?.id ?? null, kind: "text", body: words, created_at: new Date().toISOString(),
+      attachments: files, sending: true, after: data?.messages.filter((m) => !m.sending).at(-1)?.id ?? null,
+    };
+    setData((d) => (d ? { ...d, messages: [...d.messages, temp] } : d));
+    setText(""); setPending([]); setErr(null);
+    if (profile?.id && lastTypingSent.current) { lastTypingSent.current = 0; signal("typing", { by: profile.id, on: false }); }
+    outbox.current = outbox.current.then(async () => {
+      try {
+        const saved = await api<Pick<M, "id" | "sender_id" | "kind" | "body" | "created_at">>(`/api/conversations/${id}/messages`, { body: { body: words, attachmentIds: files.map((p) => p.id) } });
+        // Swap the stand-in for the saved message, unless a refresh has already brought the saved one in.
+        setData((d) => (d ? { ...d, messages: d.messages.some((m) => m.id === saved.id) ? d.messages.filter((m) => m.id !== temp.id) : d.messages.map((m) => (m.id === temp.id ? { ...saved, attachments: files } : m)) } : d));
+        load();
+      } catch (x) {
+        setData((d) => (d ? { ...d, messages: d.messages.filter((m) => m.id !== temp.id) } : d));
+        setText((now) => now || words);
+        setPending((now) => (now.length ? now : files));
+        setErr((x as Error).message);
+      }
+    });
   }
 
   async function requestMoney(e: React.FormEvent) {
@@ -271,14 +295,16 @@ export function Chat({ id, onAttachmentsReady }: { id: string; onAttachmentsRead
                   </button>
                 ))}
                 <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${mine && m.kind !== "proof" ? "text-night/70" : "text-slate"}`}>
-                  <span>{mine ? "You" : `@${name(m.sender_id)}`}, {timeAgo(m.created_at)} ago</span>
+                  <span>{mine ? "You" : `@${name(m.sender_id)}`}{m.sending ? "" : `, ${timeAgo(m.created_at)} ago`}</span>
                   {/* One check: sent. Two checks: the other person has opened the chat since. */}
-                  {mine && (seenByOthers(m.created_at, data.reads)
+                  {mine && (m.sending
+                    ? <span className="inline-flex items-center gap-1" data-sending><Clock size={12} aria-hidden className="opacity-70" /> Sending</span>
+                    : seenByOthers(m.created_at, data.reads)
                     ? <span className="inline-flex items-center" title="Seen"><CheckCheck size={14} aria-hidden className={m.kind === "proof" ? "text-mint-deep" : "text-night"} /><span className="sr-only">Seen</span></span>
                     : <span className="inline-flex items-center" title="Sent"><Check size={14} aria-hidden className="opacity-70" /><span className="sr-only">Sent, not seen yet</span></span>)}
                 </p>
               </div>
-              <ReactionPicker current={myReaction} onPick={(k) => react(m, k)} label="React to this message" size="sm" />
+              {!m.sending && <ReactionPicker current={myReaction} onPick={(k) => react(m, k)} label="React to this message" size="sm" />}
               </div>
               <ReactionChips reactions={m.reactions} onPick={(k) => react(m, k)} />
               </div>
