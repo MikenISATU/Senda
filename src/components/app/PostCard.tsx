@@ -46,6 +46,28 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
     } catch { setP(p); }
   }
 
+  /**
+   * Share to your followers, or take the share back. The button answers at once: the count and colour
+   * change on the tap, and are put back if the server says no.
+   */
+  const [sharing, setSharing] = useState(false);
+  async function share() {
+    if (sharing) return;
+    const was = !!shown.reposted;
+    const put = (x: Post) => setP(p.original ? { ...p, original: x } : x);
+    put({ ...shown, reposted: !was, repost_count: Math.max(0, shown.repost_count + (was ? -1 : 1)) });
+    setSharing(true);
+    try {
+      await api(`/api/posts/${shown.id}/repost`, was ? { method: "DELETE" } : { body: {} });
+      onChange?.();
+    } catch (e) {
+      // Already shared from another tab or device: the button was right to show it, so it stays as it is.
+      // Anything else is put back and explained.
+      const already = !was && (e as { code?: string } | null)?.code === "ALREADY_SHARED";
+      if (!already) { setP(p); dialog.error(e); }
+    } finally { setSharing(false); }
+  }
+
   return (
     <article className="mx-4 mb-4 overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-line md:mx-6" aria-labelledby={`post-${p.id}`}>
       {p.original && <p className="flex items-center gap-1.5 px-4 pt-3 text-sm text-slate md:px-5"><Repeat2 size={14} aria-hidden /> @{p.author?.username} shared this</p>}
@@ -151,9 +173,11 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <Link href={`/p/${shown.id}`} aria-label="Comments" className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink">
             <MessageCircle size={21} aria-hidden /> <span className="tabular text-sm">{shown.comment_count}</span>
           </Link>
-          <button aria-label="Share to your followers" data-repost className="tap inline-flex items-center gap-1.5 rounded-full px-2.5 hover:text-ink"
-            onClick={async () => { try { await api(`/api/posts/${shown.id}/repost`, { body: {} }); onChange?.(); } catch (e) { dialog.error(e); } }}>
-            <Repeat2 size={21} aria-hidden /> <span className="tabular text-sm">{shown.repost_count}</span>
+          <button type="button" data-repost aria-pressed={!!shown.reposted} aria-busy={sharing}
+            aria-label={shown.reposted ? `Shared to your followers. Tap to take it back. ${shown.repost_count} ${shown.repost_count === 1 ? "share" : "shares"}` : `Share to your followers. ${shown.repost_count} ${shown.repost_count === 1 ? "share" : "shares"}`}
+            className={`tap inline-flex items-center gap-1.5 rounded-full px-2.5 transition-transform active:scale-90 ${shown.reposted ? "font-semibold text-mint-deep" : "hover:text-ink"}`}
+            onClick={share}>
+            <Repeat2 size={21} aria-hidden strokeWidth={shown.reposted ? 2.6 : 2} className={sharing ? "animate-spin motion-reduce:animate-none" : ""} /> <span className="tabular text-sm">{shown.repost_count}</span>
           </button>
           <span className="ml-auto" />
           {Number(shown.tip_total_usdc) > 0 && <span className="ml-2.5 whitespace-nowrap rounded-full bg-mint-soft px-3 py-1 text-xs font-bold text-mint-deep">$<Amount value={shown.tip_total_usdc} /> in tips</span>}

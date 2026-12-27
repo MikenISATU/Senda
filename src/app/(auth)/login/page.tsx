@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLoginWithEmail, useLoginWithOAuth } from "@privy-io/react-auth";
+import { isOAuthReturn, OAUTH_RETURN_WAIT_MS } from "@/lib/oauth-return";
 import { Suspense, useEffect, useState } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { Logo } from "@/components/Logo";
@@ -20,17 +21,18 @@ const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED === "true";
  */
 const GOOGLE_MARK = ["/brand/google-g.svg", "/brand/google-g.png"];
 
+/** What the page's one Google sign-in gives the button: start it, whether it is busy, and what went wrong last time. */
+type Google = { start: () => void; busy: boolean; error: string | null };
+
 /** "Continue with Google". Leaves for Google's own page and comes back signed in; Senda never sees the Google password. */
-function GoogleSignIn() {
-  const [err, setErr] = useState<string | null>(null);
+function GoogleSignIn({ google }: { google: Google }) {
   // Which of the two file names is being tried; past the last one, no mark is shown.
   const [mark, setMark] = useState(0);
-  const failed = () => setErr("Google sign-in did not finish. Try again, or use your email.");
-  const { initOAuth, loading } = useLoginWithOAuth({ onError: failed });
+  const { busy: loading, error: err } = google;
   return (
     <div className="mt-5" data-google-sign-in>
       <p className="flex items-center gap-3 text-sm text-slate" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></p>
-      <button type="button" className="btn-outline mt-5 h-12 w-full rounded-xl text-base" disabled={loading} onClick={() => { setErr(null); initOAuth({ provider: "google" }).catch(failed); }}>
+      <button type="button" className="btn-outline mt-5 h-12 w-full rounded-xl text-base" disabled={loading} onClick={google.start}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {mark < GOOGLE_MARK.length && <img key={mark} src={GOOGLE_MARK[mark]} alt="" width={28} height={28} className="size-7 shrink-0 object-contain" onError={() => setMark(mark + 1)} data-google-mark />}
         {loading ? "Opening Google" : "Continue with Google"}
@@ -41,7 +43,7 @@ function GoogleSignIn() {
   );
 }
 
-function EmailSignIn() {
+function EmailSignIn({ google }: { google: Google }) {
   const { sendCode, loginWithCode, state } = useLoginWithEmail();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -66,7 +68,7 @@ function EmailSignIn() {
         {err && <Notice tone="danger">{err}</Notice>}
         <button className="btn-ink h-12 w-full rounded-xl text-base" disabled={busy || !email}>{busy ? "Sending code" : "Continue"}</button>
       </form>
-      {GOOGLE && <GoogleSignIn />}
+      {GOOGLE && <GoogleSignIn google={google} />}
       </>
     );
   }
@@ -95,6 +97,25 @@ function LoginInner() {
   useEffect(() => {
     if (s.status === "ready") router.replace(s.profile?.username ? (next?.startsWith("/") ? next : "/home") : "/onboarding");
   }, [s.status, s.profile?.username, next, router]);
+  // Google sign-in lives here, not inside the form, so it stays on the page while the form is hidden
+  // and can finish the sign-in after the person comes back from Google.
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  // Back from Google: the address carries the sign-in code while the sign-in is finished. Read on the very first
+  // render in the browser, before anything tidies the address. (The first screen is the loading one either way.)
+  const [returning, setReturning] = useState(() => typeof window !== "undefined" && isOAuthReturn(window.location.search));
+  const googleFailed = () => { setReturning(false); setGoogleError("Google sign-in did not finish. Try again, or use your email."); };
+  const oauth = useLoginWithOAuth({ onError: googleFailed });
+  const google: Google = { start: () => { setGoogleError(null); oauth.initOAuth({ provider: "google" }).catch(googleFailed); }, busy: oauth.loading, error: googleError };
+  useEffect(() => {
+    if (!returning) return;
+    // Signed in (or it failed): the usual screens take over. If nothing happens, the form comes back and says so.
+    if (s.status !== "signed-out" && s.status !== "loading") { setReturning(false); return; }
+    const t = setTimeout(googleFailed, OAUTH_RETURN_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [returning, s.status]);
+  // While Google sign-in is being finished, the empty form would look like the sign-in had not worked.
+  const finishing = s.status === "signed-out" && returning;
+
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (s.status !== "loading") { setSlow(false); return; }
@@ -125,7 +146,8 @@ function LoginInner() {
           <h2 className="text-4xl font-semibold">Welcome to Senda</h2>
           <p className="mt-2 text-slate">Sign in or create your account with your email{GOOGLE ? " or Google" : ""}. One step for both.</p>
           <div className="mt-8">
-            {s.status === "signed-out" && <EmailSignIn />}
+            {s.status === "signed-out" && !finishing && <EmailSignIn google={google} />}
+            {finishing && <div data-google-finishing><Spinner label="Signing you in with Google" /></div>}
             {(s.status === "loading" || s.status === "provisioning" || s.status === "ready") && <Spinner label={s.status === "provisioning" ? "Setting up your account" : "Loading"} />}
             {s.status === "loading" && slow && (
               <div className="mt-4"><Notice tone="warn">Sign-in is taking longer than usual. Refresh the page. If it keeps happening, the site's address may not be allowed in the sign-in settings yet.</Notice></div>

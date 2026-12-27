@@ -224,4 +224,22 @@ describe("review fixes", () => {
     expect((await db.query<{ n: number }>("select count(*)::int n from comments")).rows[0].n).toBe(0);
     expect((await db.query<{ n: number }>("select count(*)::int n from comment_reactions")).rows[0].n).toBe(0);
   });
+  it("counts a share when it is made and takes it off when the share is taken back", async () => {
+    const db = await freshDb();
+    const P = "00000000-0000-0000-0000-0000000000d1";
+    const count = async () => (await db.query<{ n: number }>(`select repost_count n from posts where id = '${P}'`)).rows[0].n;
+    await db.exec(`
+      insert into profiles (id, username) values ('${A}','alice'),('${B}','bob');
+      insert into posts (id, author_id, body) values ('${P}','${A}','hello');
+      insert into posts (author_id, body, repost_of) values ('${A}','', '${P}'), ('${B}','', '${P}');`);
+    expect(await count()).toBe(2);
+    // Exactly what the app runs when alice takes her share back: her own share of that post, nothing else.
+    await db.exec(`delete from posts where author_id = '${A}' and repost_of = '${P}'`);
+    expect(await count()).toBe(1);
+    // The post itself and bob's share are still there.
+    expect((await db.query<{ n: number }>(`select count(*)::int n from posts where id = '${P}' or (author_id = '${B}' and repost_of = '${P}')`)).rows[0].n).toBe(2);
+    // Taking back a share that is not there changes nothing, and the count never goes below zero.
+    await db.exec(`delete from posts where author_id = '${A}' and repost_of = '${P}'`);
+    expect(await count()).toBe(1);
+  });
 });

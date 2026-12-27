@@ -290,8 +290,40 @@ describe("Post card", () => {
     const mine = share(await render(post({ author_id: "me", author: { id: "me", username: "miken", display_name: "Miken", avatar_url: null } })));
     const theirs = share(await render(post()));
     for (const button of [mine, theirs]) {
-      expect(button).toContain('aria-label="Share to your followers"');
+      expect(button).toContain('aria-label="Share to your followers. 2 shares"');
       expect(button).not.toContain("disabled");
     }
+  });
+});
+
+describe("Post card: the share button answers at once", () => {
+  const post = (over: Record<string, unknown> = {}) => ({
+    id: "p1", author_id: "someone", body: "hello", repost_of: null, is_premium: false, status: "active", like_count: 0, comment_count: 0, repost_count: 2, tip_total_usdc: "0",
+    created_at: new Date().toISOString(), author: { id: "someone", username: "gab3", display_name: "Gab", avatar_url: null }, liked: false, media: [], reaction: null, reactions: [],
+    product: null, owned: false, owners: 0, ownerList: [], premiumBody: null, ...over,
+  });
+  const button = async (p: Record<string, unknown>) => {
+    const [{ PostCard }, { DialogProvider }] = await Promise.all([import("@/components/app/PostCard"), import("@/components/ui/Dialogs")]);
+    return renderToStaticMarkup(createElement(DialogProvider, null, createElement(PostCard, { post: p as never }))).match(/<button[^>]*data-repost[^>]*>/)?.[0] ?? "";
+  };
+
+  it("shows a post the viewer has not shared as a plain button with its count", async () => {
+    const b = await button(post());
+    expect(b).toContain('aria-pressed="false"');
+    expect(b).toContain('aria-label="Share to your followers. 2 shares"');
+    expect(b).not.toContain("text-mint-deep");
+  });
+
+  it("shows a post the viewer has shared as pressed, and says a tap takes it back", async () => {
+    const b = await button(post({ reposted: true, repost_count: 1 }));
+    expect(b).toContain('aria-pressed="true"');
+    expect(b).toContain('aria-label="Shared to your followers. Tap to take it back. 1 share"');
+    expect(b).toContain("text-mint-deep");
+  });
+
+  it("shows the state of the first post on someone's share of it", async () => {
+    const b = await button({ ...post({ id: "r1", author_id: "me", body: "", repost_of: "p1" }), original: post({ reposted: true, repost_count: 3 }) });
+    expect(b).toContain('aria-pressed="true"');
+    expect(b).toContain("3 shares");
   });
 });
