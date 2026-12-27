@@ -43,3 +43,16 @@ describe("Week 1 test page rules (the same as the contracts)", () => {
     }
   });
 });
+
+describe("the test page's switch between the two handle registries", () => {
+  it("opens on the registry in use unless the address names the first one", async () => {
+    const { week1VersionFrom, WEEK1_TABS } = await import("@/lib/week1");
+    expect(week1VersionFrom(null)).toBe(2);
+    expect(week1VersionFrom(undefined)).toBe(2);
+    expect(week1VersionFrom("2")).toBe(2);
+    expect(week1VersionFrom("1")).toBe(1);
+    for (const odd of ["", "0", "3", "v1", "1; drop"]) expect(week1VersionFrom(odd)).toBe(2);
+    // The registry in use is the first choice shown.
+    expect(WEEK1_TABS.map((t) => t.version)).toEqual([2, 1]);
+  });
+});

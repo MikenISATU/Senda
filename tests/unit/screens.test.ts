@@ -24,35 +24,44 @@ const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/&#x27;
 
 beforeEach(() => { for (const k of Object.keys(answers)) delete answers[k]; });
 
-describe("Week 1 test page", () => {
+describe("Week 1 test page, on the registry in use (update renames)", () => {
   const on = { enabled: true, network: "testnet", explorer: "https://stellar.expert/explorer/testnet", contracts: { handleRegistry: "CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P", creatorPay: "CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C" }, me: { username: "miken", wallet: "GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA", handle: null } };
 
   it("says why when it is switched off, and shows none of the steps", async () => {
-    answers["/api/week1"] = { enabled: false, reason: "The Week 1 test page is switched off. Set WEEK1_TEST_ENABLED=true to use it." };
+    answers["/api/week1?v=2"] = { enabled: false, reason: "The Week 1 test page is switched off. Set WEEK1_TEST_ENABLED=true to use it." };
     const t = text(await html("@/app/(app)/week1-test/page"));
     expect(t).toContain("The Week 1 test page is switched off.");
     expect(t).not.toContain("Claim a handle");
+    // The switch stays, so a registry that is not set up can be left again.
+    expect(t).toContain("Registry 1 update forwards");
   });
 
   it("shows the three steps, the two contracts and who is signed in", async () => {
-    answers["/api/week1"] = on;
+    answers["/api/week1?v=2"] = on;
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
     for (const words of ["Test network only", "1. Claim a handle", "2. List a post that pays several people", "3. Buy the post from another account", "Signed in as @miken", "Who shares the price", "Every share needs a username."]) expect(t).toContain(words);
     expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P"');
     expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C"');
+    // The page opens on the registry in use, with the switch to the first one beside it.
+    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*><span[^>]*>Registry 2<\/span><span[^>]*>update renames<\/span><\/button>/);
+    expect(markup).toMatch(/<button[^>]*aria-pressed="false"[^>]*><span[^>]*>Registry 1<\/span><span[^>]*>update forwards<\/span><\/button>/);
+    expect(t).toContain("You are on the handle registry in use , where update renames a handle.");
+    expect(markup).not.toContain("CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ");
+    // One address only: nothing on the page links to a second test page.
+    expect(markup).not.toContain("week1-testv2");
     // Nothing to claim or list until a handle has been checked and a second person named.
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Claim handle<\/button>/);
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>List the post<\/button>/);
   });
 
   it("tells a person who already holds a handle, instead of offering another", async () => {
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken" } };
+    answers["/api/week1?v=2"] = { ...on, me: { ...on.me, handle: "miken" } };
     expect(text(await html("@/app/(app)/week1-test/page"))).toContain("Your wallet holds @miken on the registry.");
   });
 
   it("offers a person without a handle a place to accept one, and nothing to manage", async () => {
-    answers["/api/week1"] = on;
+    answers["/api/week1?v=2"] = on;
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
     expect(t).toContain("Accept a handle from someone");
@@ -61,7 +70,7 @@ describe("Week 1 test page", () => {
   });
 
   it("lets the holder of a handle rename it, hand it over or give it up", async () => {
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: null } };
+    answers["/api/week1?v=2"] = { ...on, me: { ...on.me, handle: "miken", renameAt: null } };
     const markup = await html("@/app/(app)/week1-test/page");
     const t = text(markup);
     for (const words of ["Manage @miken", "Change your handle", "Nobody can claim @miken for 30 days after you leave it, including you.", "After a rename you wait 7 days before the next one.", "Give it to another person", "The contract needs both of you to sign.", "Give up @miken"]) expect(t).toContain(words);
@@ -73,13 +82,53 @@ describe("Week 1 test page", () => {
 
   it("says when a handle that was just renamed can be renamed again", async () => {
     const soon = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: soon } };
+    answers["/api/week1?v=2"] = { ...on, me: { ...on.me, handle: "miken", renameAt: soon } };
     const waiting = await html("@/app/(app)/week1-test/page");
     expect(text(waiting)).toMatch(/You renamed this handle recently\. You can rename it again on .*\d{4}/);
     expect(waiting).toMatch(/<button[^>]*disabled=""[^>]*>Rename<\/button>/);
     // Once the 7 days are over the note goes away.
-    answers["/api/week1"] = { ...on, me: { ...on.me, handle: "miken", renameAt: new Date(Date.now() - 1000).toISOString() } };
+    answers["/api/week1?v=2"] = { ...on, me: { ...on.me, handle: "miken", renameAt: new Date(Date.now() - 1000).toISOString() } };
     expect(text(await html("@/app/(app)/week1-test/page"))).not.toContain("You renamed this handle recently");
+  });
+});
+
+describe("Week 1 test page, on the first registry (update forwards payments)", () => {
+  const first = { enabled: true, version: 1, network: "testnet", explorer: "https://stellar.expert/explorer/testnet", contracts: { handleRegistry: "CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ", creatorPay: "CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C" }, me: { username: "miken", wallet: "GD3SXKJ6EW5PEZZUBHVXHFUJS3RQLQ7UE4XBVQUESDWB3LNWYFVQ4DOA", handle: null as string | null } };
+  const render = async () => {
+    const { Week1Test } = await import("@/components/app/Week1Test");
+    return renderToStaticMarkup(createElement(Week1Test, { version: 1, onVersion: () => undefined }));
+  };
+
+  it("calls the first registry, says so, and keeps the same steps", async () => {
+    answers["/api/week1?v=1"] = first;
+    const markup = await render();
+    const t = text(markup);
+    for (const words of ["Week 1 test", "You are on the first handle registry , where update points a handle at another wallet (forwarding).", "A handle claimed on one registry does not exist on the other.", "1. Claim a handle", "2. List a post that pays several people", "3. Buy the post from another account"]) expect(t).toContain(words);
+    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*><span[^>]*>Registry 1<\/span>/);
+    expect(markup).toMatch(/<button[^>]*aria-pressed="false"[^>]*><span[^>]*>Registry 2<\/span>/);
+    expect(markup).toContain('href="https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ"');
+    expect(markup).not.toContain("CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P");
+  });
+
+  it("lets the holder of a handle point it at another wallet, hand it over or give it up, and offers no rename", async () => {
+    answers["/api/week1?v=1"] = { ...first, me: { ...first.me, handle: "miken", pointsTo: first.me.wallet, pointsToUsername: "miken" } };
+    const markup = await render();
+    const t = text(markup);
+    for (const words of ["Manage @miken", "Payments to @miken go to your wallet.", "Point it at another person's wallet", "This is update on the first registry.", "You still own @miken.", "Give it to another person", "Give it up"]) expect(t).toContain(words);
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Change where it points<\/button>/);
+    for (const words of ["Change your handle", "Rename", "7 days"]) expect(t.replace("update renames", "")).not.toContain(words);
+  });
+
+  it("says where a handle points when that is someone else's wallet", async () => {
+    answers["/api/week1?v=1"] = { ...first, me: { ...first.me, handle: "miken", pointsTo: "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI", pointsToUsername: "ana" } };
+    expect(text(await render())).toMatch(/Payments to @miken go to\s*@ana\s*GBZXN\S*MADI\s*\./);
+  });
+
+  it("does not carry a handle from one registry to the other", async () => {
+    // The same person holds @miken on the registry in use and nothing on the first one.
+    answers["/api/week1?v=2"] = { ...first, version: 2, me: { ...first.me, handle: "miken" } };
+    answers["/api/week1?v=1"] = first;
+    expect(text(await render())).not.toContain("Your wallet holds @miken");
   });
 });
 
