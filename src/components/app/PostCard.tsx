@@ -8,6 +8,7 @@ import { Amount, Avatar, timeAgo } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
 import type { Post, PreparedIntent } from "@/lib/client/types";
 import { useTx } from "@/lib/client/useTx";
+import { ownersLine } from "@/lib/owners";
 import { DEFAULT_REACTION, nextReaction, type ReactionKey } from "@/lib/reactions";
 import { ReactionButton } from "./Reactions";
 import { TipModal } from "./TipModal";
@@ -115,7 +116,8 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
               <span className="grad grid size-8 shrink-0 place-items-center rounded-xl"><Gem size={16} aria-hidden /></span>
               <span className="min-w-0">
                 <span className="block">{mine ? "For sale" : shown.owned ? "You own this post" : "Premium post"}</span>
-                <span className="block text-xs font-normal text-slate">{shown.owners === 0 ? "No owners yet" : shown.owners === 1 ? "1 owner" : `${shown.owners} owners`}</span>
+                {/* Any number of people can own a post, and the line says so. */}
+                <span className="block text-xs font-normal text-slate" data-owners-line>{ownersLine(shown.owners, mine ? "seller" : shown.owned ? "owner" : "visitor")}</span>
               </span>
             </p>
             {mine ? (

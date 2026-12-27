@@ -32,7 +32,7 @@ function GoogleSignIn() {
       <p className="flex items-center gap-3 text-sm text-slate" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></p>
       <button type="button" className="btn-outline mt-5 h-12 w-full rounded-xl text-base" disabled={loading} onClick={() => { setErr(null); initOAuth({ provider: "google" }).catch(failed); }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {mark < GOOGLE_MARK.length && <img key={mark} src={GOOGLE_MARK[mark]} alt="" width={20} height={20} className="size-5 shrink-0 object-contain" onError={() => setMark(mark + 1)} data-google-mark />}
+        {mark < GOOGLE_MARK.length && <img key={mark} src={GOOGLE_MARK[mark]} alt="" width={28} height={28} className="size-7 shrink-0 object-contain" onError={() => setMark(mark + 1)} data-google-mark />}
         {loading ? "Opening Google" : "Continue with Google"}
       </button>
       {err && <div className="mt-3"><Notice tone="danger">{err}</Notice></div>}
