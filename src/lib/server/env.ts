@@ -74,6 +74,11 @@ const schema = z.object({
   FAUCET_CLAIM_COOLDOWN_HOURS: num(24),
   FAUCET_DAILY_TREASURY_CAP: num(500),
   FAUCET_MAX_CLAIMS_PER_IP_PER_DAY: num(3),
+  // Daily automatic refill of the faucet wallet on the test network (see lib/server/refill.ts).
+  FAUCET_REFILL_ENABLED: bool(true),
+  FAUCET_REFILL_BELOW_USDC: num(2000),
+  FAUCET_REFILL_DAILY_USDC: num(10000),
+  FAUCET_REFILL_BELOW_XLM: num(1000),
 
   // Test-network swaps at the live market price, paid from the faucet wallet (see lib/server/desk.ts).
   SWAP_DESK_ENABLED: bool(true),

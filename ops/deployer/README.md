@@ -71,6 +71,15 @@ node ops/deployer/scripts/topup-usdc-testnet.mjs GAJFQEBCRMK6REOVYEJRJKFFX3E5AON
 
 The script makes a throw-away test account, has Friendbot fund it, swaps the XLM for USDC on the test network's exchange and delivers the USDC to the address given (here the treasury, which is also the faucet wallet). It reads no secret: the only key it uses is the throw-away account's, kept in memory for the run. Its addresses are testnet's, so it cannot touch mainnet. An optional second argument sets how much XLM to swap (default 9000).
 
+### Daily automatic refill
+
+The app also does this by itself once a day (`/api/cron/refill`, scheduled in `vercel.json`, code in `src/lib/server/refill.ts`). It runs only on the test network and only for the scheduler.
+
+- USDC is bought only when the faucet wallet holds less than `FAUCET_REFILL_BELOW_USDC` (2,000 by default), and never more than `FAUCET_REFILL_DAILY_USDC` (10,000 by default) in any 24 hours. The count of what was already bought comes from the network's own records: every refill transaction carries the memo `senda refill`.
+- The helper account is then closed into the faucet wallet, so the XLM it did not spend arrives there too. When only XLM is low (under `FAUCET_REFILL_BELOW_XLM`), the helper brings XLM alone.
+- No key of the project is used. The faucet wallet only receives; the one key that signs belongs to the helper account and exists in memory for that run.
+- `FAUCET_REFILL_ENABLED=false` switches it off.
+
 ## creator_pay and handle_registry
 
 ```bash
