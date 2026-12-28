@@ -18,6 +18,7 @@ It runs on the Stellar test network today. Balances are free test money with no 
 - [Run it yourself](#run-it-yourself)
 - [Project layout](#project-layout)
 - [Week 1 deliverable](#week-1-deliverable)
+- [Week 2 deliverable](#week-2-deliverable)
 - [Status and roadmap](#status-and-roadmap)
 - [Team](#team)
 - [Contact](#contact)
@@ -182,6 +183,17 @@ Written in Rust for Soroban (Stellar's smart contract platform). Source is in [`
 - In a dispute, a mediator can only split the money between the client and the freelancer. Nobody at Senda can send it anywhere else.
 - Pausing only stops new jobs. Money already locked can always be released, refunded or settled.
 
+**With milestone jobs** (Week 2): `CDMFQO557F366QGJB32FOAEBSGDLL3GGQVOMMF4QNCR6G3GNM5MC3SRN` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CDMFQO557F366QGJB32FOAEBSGDLL3GGQVOMMF4QNCR6G3GNM5MC3SRN)
+
+The same contract, extended so one job can be paid in stages. It is a new deployment with the same roles, fee, review period and tokens as the one above, which the app keeps using until the milestone screens are integrated.
+
+- The client opens a job with up to 10 milestones, each with its own amount and deadline. Opening moves no money.
+- Each milestone is funded on its own, once, with exactly its amount. The freelancer submits proof for it, and the client approves it and that milestone is paid, minus the fee.
+- The review period and the deadline refund work per milestone: the freelancer can claim a milestone the client ignores for 7 days, and anyone can return a milestone to the client after its deadline if no proof is waiting.
+- A dispute covers one milestone. The mediator can only split that milestone between the client and the freelancer; the other milestones carry on.
+- The job keeps running totals, and at every moment: paid in = paid to the freelancer + fee + returned to the client + still held.
+- A single-payment job is the same code as before. The earlier single-payment tests pass without a line changed.
+
 ### `creator_pay` (paid posts shared between co-creators)
 
 `CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` · [view on explorer](https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C)
@@ -215,7 +227,7 @@ An experimental savings vault. It is deployed on testnet but switched off in the
 
 ### Tests
 
-80 contract tests, including property tests that check money is never created or lost: `creator_pay` 17, `handle_registry` 18, `fee_splitter` 13, `job_escrow` 23, `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
+104 contract tests, including property tests that check money is never created or lost: `creator_pay` 17, `handle_registry` 18, `fee_splitter` 13, `job_escrow` 47 (23 for single-payment jobs, 24 for milestone jobs), `usdc_earn_vault` 7, shared math 2. Run them with `pnpm contracts:test`.
 
 Every push that touches the contracts runs them on GitHub Actions ([Contracts workflow](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml)). The same workflow rebuilds each contract and fails if the result is not byte for byte the code deployed on testnet, so the addresses above always match this repository.
 
@@ -332,6 +344,8 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | 2026-12-22 | First `handle_registry` deployed (replaced on 2026-12-25) | `bb1bb79cedb957e0fdc0e10d4221de82152948f009ad89f0ecddfff303440c3c` |
 | 2026-12-25 | `handle_registry` code uploaded (`update` renames a handle) | `e52908f44e67f803638f2cce58a00263524b00dd5d0186740874e1def7ad652d` |
 | 2026-12-25 | `handle_registry` deployed | `1bbd07de5d3f2f4ed8b2a0009d1ac95490a2acefa15e34fbdafd513682d5851a` |
+| 2026-12-28 | `job_escrow` with milestone jobs: code uploaded | `7f83bd42081c609ebadf55ee5bbe991d5f5d29014f850bf5c48caad5f60cfc84` |
+| 2026-12-28 | `job_escrow` with milestone jobs: deployed (same roles, fee, review period and tokens as the escrow in use) | `a756c1d80311014d1d9559e4bd4d78b8deec85d1340610788a7d450de41093c1` |
 
 **Wallet setup**
 
@@ -359,6 +373,16 @@ Every transaction below is public. Open one at `https://stellar.expert/explorer/
 | `handle_registry`: `transfer`, signed by both accounts | The handle pays its new owner; the 7-day wait moved with it | `3ed0ca280d3ed73c128d5dc52d72602a8c5fa61d0903848f398481dc4526a33b` |
 | `handle_registry`: `release` | Resolves to nobody; claiming it again is refused | `640f978a114311190ca61bc4612554d612029e13b189e8e8f84196fc29854462` |
 | First `handle_registry` (replaced): claim of the handle `senda_demo` | Resolved to its owner; a second claim was refused | `18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a` |
+| Milestone job: opened with three milestones of 10, 20 and 30 XLM | Recorded; no money moved | `3ad2afd892e266fd3fabc0b2b32ad3890b5ce06c7836c4e687d10eb916d77944` |
+| Milestone 1: funded with 10 XLM | Locked; funding it twice is refused | `735a788c48b0da0dd286b9810f06d4a7785daaf7bc06cd8a4d25a0d4360b32e2` |
+| Milestone 1: freelancer submits proof | Recorded | `af6fe295614d15cf35b6cd13d70a8cd0f020ef97ee18d052ad373f89f1e35a09` |
+| Milestone 1: client approves | Freelancer got 9.75, fee 0.25 | `88d924d3b27b1447ffea2334b837d747d16179ccf8c3e590c386156d01bc0c2c` |
+| Milestone 2: funded with 20 XLM | Locked | `e57adb8bb4fd6d63b1e8fb8bdd7d8fb95e449e579f244b3f126669cb60661aa5` |
+| Milestone 2: freelancer submits proof | Recorded | `c688b7044bac8dea149cbc11ec602b7b7c19ec8085bf584a158622ae4491a7fe` |
+| Milestone 2: client approves | Freelancer got 19.50, fee 0.50 | `5740457b5f9f8cc8b505545f96449f56a93554013987e3dc72164dcccc158c0e` |
+| Milestone 3: funded with 30 XLM | Locked | `198a1ac00b8c177ea630e7e819d41c5253a4ceb10ac67e6fea93a39570ec5440` |
+| Milestone 3: freelancer submits proof | Recorded | `e02e3d06afadce78680ee113fdc82a895f36e5c13479a31fdb83cb4a11237e84` |
+| Milestone 3: client opens a dispute | Held for the mediator; approving it or giving it up is refused; milestones 1 and 2 stay paid | `1280a01806a9655c432f578430326aacedd39400ea5d79aee6dccda831ca8fa4` |
 
 The machine-readable records, including code hashes, are in [`ops/deployer/manifests/`](ops/deployer/manifests/).
 
@@ -447,6 +471,26 @@ The team keeps an internal test page for the two contracts while the app integra
 
 Not part of Week 1: the app does not use these two contracts yet. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
 
+## Week 2 deliverable
+
+Milestone jobs in `job_escrow`: contract, tests and testnet deployment.
+
+| Expected output | Status | Proof |
+|---|---|---|
+| Milestone jobs in `job_escrow`: per-milestone funding, proof, approval, review timeout and deadline refund, with partial-release accounting | ✅ Done | [`contracts/job_escrow/src/milestones.rs`](contracts/job_escrow/src/milestones.rs) |
+| Contract tests, including single-payment jobs behaving exactly as in the current version | ✅ Done | [`test_milestones.rs`](contracts/job_escrow/src/test_milestones.rs): 24 tests for milestone jobs. [`test.rs`](contracts/job_escrow/src/test.rs): the 23 single-payment tests, not changed by this work |
+| Milestone escrow contract deployed on testnet | ✅ Done | [`CDMFQO557F366QGJB32FOAEBSGDLL3GGQVOMMF4QNCR6G3GNM5MC3SRN`](https://stellar.expert/explorer/testnet/contract/CDMFQO557F366QGJB32FOAEBSGDLL3GGQVOMMF4QNCR6G3GNM5MC3SRN) |
+| Tests passing in CI | ✅ Done | [Contracts workflow on GitHub Actions](https://github.com/MikenISATU/Senda/actions/workflows/contracts.yml): 104 contract tests, 47 of them for `job_escrow`, and a check that the code here is the code on testnet |
+| Testnet transactions for a three-milestone job: two released, one disputed | ✅ Done | Job [`bfadd636...`](https://stellar.expert/explorer/testnet/tx/3ad2afd892e266fd3fabc0b2b32ad3890b5ce06c7836c4e687d10eb916d77944), 10 + 20 + 30 XLM.<br/>Milestone 1 released: [`88d924d3b27b1447ffea2334b837d747d16179ccf8c3e590c386156d01bc0c2c`](https://stellar.expert/explorer/testnet/tx/88d924d3b27b1447ffea2334b837d747d16179ccf8c3e590c386156d01bc0c2c)<br/>Milestone 2 released: [`5740457b5f9f8cc8b505545f96449f56a93554013987e3dc72164dcccc158c0e`](https://stellar.expert/explorer/testnet/tx/5740457b5f9f8cc8b505545f96449f56a93554013987e3dc72164dcccc158c0e)<br/>Milestone 3 disputed: [`1280a01806a9655c432f578430326aacedd39400ea5d79aee6dccda831ca8fa4`](https://stellar.expert/explorer/testnet/tx/1280a01806a9655c432f578430326aacedd39400ea5d79aee6dccda831ca8fa4) |
+
+What the job's own record on testnet says after those transactions: 60 XLM paid in, 29.25 paid to the freelancer, 0.75 in fees, 0 returned to the client, 30 still held for the disputed milestone. All ten transactions of the job (open, three fundings, three proofs, two approvals, one dispute) are in the [deployment record](#deployment-record).
+
+How "exactly as in the current version" was checked: the single-payment functions and their tests are untouched, milestone jobs live in their own file with their own record and their own job id, and each single-payment test leaves the same ledger state on the old code and the new code, byte for byte (22 of 22 tests with fixed inputs; the 23rd uses random inputs).
+
+The disputed milestone is left with the mediator on purpose: that is the state the deliverable asks for. The mediator is the project's deployer wallet. If it did not act for 30 days, anyone could settle the milestone, and because proof was waiting, that would pay the freelancer.
+
+Not part of Week 2: the app does not use this contract yet. Milestone jobs in the app run on Trustless Work today, and single-payment jobs on the earlier escrow. Details are under [Smart contracts](#smart-contracts) and [Deployment record](#deployment-record).
+
 ## Status and roadmap
 
 | Stage | What |
@@ -459,6 +503,7 @@ Not part of Week 1: the app does not use these two contracts yet. Details are un
 | Done | Homepage: an animated About picture, the Senda film, and "Latest from Senda" with its own article pages (the articles are switched off for now) |
 | Done | Test-network swaps at the live market price with daily limits, typing dots and "seen" checks in chat, held job money read from Stellar |
 | Done | Contracts for paid posts shared between co-creators and for usernames on Stellar, deployed on testnet (not used by the app yet); contract tests run on every push |
+| Done | Milestone jobs in Senda's own escrow contract: each milestone funded, approved, refunded or disputed on its own, deployed on testnet (not used by the app yet) |
 | **Now** | **Testnet preview with free test money** |
 | Next | Independent security and legal review, then real payments step by step |
 | Later | Mobile app |

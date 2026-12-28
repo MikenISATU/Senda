@@ -44,6 +44,7 @@ The deploy script: refuses non-testnet networks > runs `cargo test` (stops on fa
 |---|---|---|
 | fee_splitter | `CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J` | 2026-11-14 |
 | job_escrow | `CAPHY7BPH7T374NWFHZSSYEU24URTGREWW7XNSPENKALSPUJFIFVDUUN` | 2026-10-24 |
+| job_escrow with milestone jobs (not used by the app yet) | `CDMFQO557F366QGJB32FOAEBSGDLL3GGQVOMMF4QNCR6G3GNM5MC3SRN` | 2026-12-28 |
 | creator_pay (not used by the app yet) | `CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C` | 2026-12-22 |
 | handle_registry (not used by the app yet) | `CBRUZ6QCDXWA55MCDOPP732SQKYKFZX364T4FPIVAGLITT52OMRFHR5P` | 2026-12-25 |
 | first handle_registry, replaced on 2026-12-25; called only by the Week 1 test page's "Registry 1" choice | `CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ` | 2026-12-22 |
@@ -57,9 +58,9 @@ Platform wallets (testnet):
 | Treasury: 80% of every fee; also the faucet wallet | `GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO` | `secrets/faucet-treasury.secret`; also `FAUCET_TREASURY_SECRET` in `.env.local` |
 | Community: 20% of every fee | `GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5` | `secrets/community-wallet.secret` |
 
-All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, first handle registry) and `manifests/testnet-2026-12-25T22-40-22-301Z.json` (the handle registry in use, with creator pay carried over unchanged).
+All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, first handle registry) `manifests/testnet-2026-12-25T22-40-22-301Z.json` (the handle registry in use, with creator pay carried over unchanged) and `manifests/testnet-2026-12-28T01-43-52-582Z.json` (the escrow with milestone jobs and its three-milestone check, with the two above carried over unchanged).
 
-`creator_pay` and `handle_registry` were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in either contract. Their admin is the deployer wallet above.
+`creator_pay`, `handle_registry` and the escrow with milestone jobs were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in any of them. Their admin is the deployer wallet above.
 
 ## Refilling the faucet wallet with test USDC
 
@@ -90,6 +91,17 @@ The proof script lists a 10 XLM post shared 50 / 30 / 20, buys it and checks eve
 
 Testnet rent is currently high: uploading the 18.8 KB escrow code cost about 235 test XLM, so keep the deployer funded (Friendbot) before redeploying.
 
+## job_escrow with milestone jobs
+
+```bash
+node ops/deployer/scripts/deploy-milestones-testnet.mjs   # tests, build, deploy, read back, write a manifest
+node ops/deployer/scripts/prove-milestones-testnet.mjs    # a three-milestone job with throw-away accounts, recorded in the manifest
+```
+
+The escrow with milestone jobs is a new contract next to the one the app uses: a deployed contract is not edited in place. The deploy script reads admin, guardian, mediator, fee collector, fee, review period and accepted tokens from the escrow in use and gives the new contract the same, then reads them back before it writes a manifest. The manifest names the contract it extends.
+
+The proof script opens a job with milestones of 10, 20 and 30 test XLM between two throw-away accounts. Milestones 1 and 2 are funded, proven and approved. Milestone 3 is funded, proven and disputed by the client, and is left with the mediator. It checks the job's running totals, the contract's locked total and token balance, the freelancer's and the fee collector's balances, and that the network refuses: funding a milestone twice, a refund before the deadline, a claim before the review window ends, releasing a milestone twice, approving or giving up a disputed milestone, a split larger than the milestone, and the 30-day fallback before its time.
+
 ## Manifest fields
 
 `release`, `network`, `networkPassphrase`, `deployerPublicKey`, `sourceCommit`, `deployedAt`, asset contract ids, and per contract: `contractId`, `wasmSha256`, `wasmHash`, `uploadTx`, `deployTx`, `explorer`, constructor arguments and a plain-language `permissions` summary. No secret material.
@@ -109,6 +121,8 @@ Testnet rent is currently high: uploading the 18.8 KB escrow code cost about 235
 | guardian | pause **new funding** | stop refunds, approvals or dispute exits; move funds |
 | mediator (snapshotted per job at funding) | split a **disputed** job between client and freelancer | pay itself or anyone else; act on jobs funded under a previous mediator |
 | anyone | trigger refund after deadline (funds go to the client); the fallback for a dispute ignored 30 days (freelancer paid if proof was pending, else client refunded) | anything else |
+
+Milestone jobs follow the same table, one milestone at a time: the admin's changes reach only jobs opened later, pause stops opening and funding only, the mediator (fixed when the job opens) can only split one disputed milestone between its client and freelancer, and anyone can trigger a milestone's deadline refund or its 30-day dispute fallback.
 
 ## Roles and permissions (creator_pay)
 
