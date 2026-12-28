@@ -2,6 +2,7 @@
 
 import { PrivyProvider } from "@privy-io/react-auth";
 import { SWRConfig } from "swr";
+import { ActivityProvider } from "@/components/ui/Activity";
 import { DialogProvider } from "@/components/ui/Dialogs";
 import { SessionProvider } from "@/lib/client/session";
 import { TxProvider } from "@/lib/client/useTx";
@@ -31,7 +32,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <SWRConfig value={{ revalidateOnFocus: false, shouldRetryOnError: false }}>
         <SessionProvider>
-          <DialogProvider><TxProvider>{children}</TxProvider></DialogProvider>
+          <DialogProvider><ActivityProvider><TxProvider>{children}</TxProvider></ActivityProvider></DialogProvider>
         </SessionProvider>
       </SWRConfig>
     </PrivyProvider>

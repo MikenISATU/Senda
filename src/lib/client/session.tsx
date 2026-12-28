@@ -117,8 +117,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // The chat connection uses a token that lasts an hour. Renew it quietly while the app stays open.
   useEffect(() => {
     if (s.status !== "ready") return;
-    const t = setInterval(() => { refresh().catch(() => null); }, 45 * 60_000);
-    return () => clearInterval(t);
+    let renewed = Date.now();
+    const renew = () => { renewed = Date.now(); refresh().catch(() => null); };
+    const t = setInterval(renew, 45 * 60_000);
+    // A sleeping laptop or a tab left in the background does not run timers on time, so the token can run out
+    // unnoticed and live updates stop. Coming back to the tab renews it if it is due.
+    const onShow = () => { if (document.visibilityState === "visible" && Date.now() - renewed > 45 * 60_000) renew(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
   }, [s.status, refresh]);
 
   const value = useMemo<SessionState>(

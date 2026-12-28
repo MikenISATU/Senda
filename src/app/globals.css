@@ -310,6 +310,10 @@ html[data-theme="dark"] .senda-app ::selection { background: #2D4FD6; color: #ff
 /* ───────────── Dialogs ─────────────
    Every pop-up (confirm, ask, error, payment review) is the same centred card. */
 .senda-dialog[open] { animation: senda-pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+/* The small "on its way" line at the bottom of the screen. */
+.senda-activity { animation: senda-rise 0.2s ease-out; }
+@keyframes senda-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .senda-activity { animation: none; } }
 .senda-dialog[open]::backdrop { animation: senda-fade 0.18s ease-out; }
 /* "Senda so far": a phone that floats at an angle, its feed scrolling, and lines that light up in turn. */
 .traction-stage { perspective: 1500px; }

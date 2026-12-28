@@ -6,24 +6,14 @@ import { useEffect } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Empty, timeAgo } from "@/components/ui/bits";
-import { UNREAD_KEY } from "@/lib/client/notifications";
+import { NOTIFICATIONS_KEY, noticeHref as hrefFor, UNREAD_KEY, type Notice as N } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
-import type { PublicProfile } from "@/lib/client/types";
-
-type N = { id: string; type: string; body: string; entity_type: string | null; entity_id: string | null; read_at: string | null; created_at: string; actor: PublicProfile | null };
-
-function hrefFor(n: N) {
-  if (n.entity_type === "post") return `/p/${n.entity_id}`;
-  if (n.entity_type === "job") return `/jobs/${n.entity_id}`;
-  if (n.entity_type === "conversation") return `/messages/${n.entity_id}`;
-  if (n.entity_type === "tx") return "/wallet";
-  if (n.actor?.username) return `/u/${n.actor.username}`;
-  return "/home";
-}
 
 export default function NotificationsPage() {
   const { api } = useSession();
-  const { data } = useSWR("/api/notifications", (u: string) => api<N[]>(u), { refreshInterval: 20_000 });
+  // The list is already loaded and kept fresh by the bell (see useUnread), so this page opens filled and
+  // a new notification appears at the top by itself. The slow re-check here is only a safety net.
+  const { data } = useSWR(NOTIFICATIONS_KEY, (u: string) => api<N[]>(u), { refreshInterval: 30_000 });
   const { mutate } = useSWRConfig();
   // Opening this page marks everything as seen, which also clears the number on the bell.
   useEffect(() => {

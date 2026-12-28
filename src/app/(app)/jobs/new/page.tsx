@@ -36,6 +36,18 @@ export default function NewJob() {
   const total = parts.reduce((n, p) => n + (Number(p.amount) > 0 ? Number(p.amount) : 0), 0);
   const totalText = String(Math.round(total * 1e7) / 1e7);
 
+  // One currency for the whole job, whichever way it is paid. It sits right beside the amount it applies to.
+  const paidIn = (
+    <div role="radiogroup" aria-label="Paid in" data-paid-in className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-full bg-cloud p-1">
+      {(["USDC", "XLM"] as const).map((code) => (
+        <label key={code} className={`min-h-10 cursor-pointer rounded-full px-5 text-center text-sm font-semibold leading-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cobalt ${f.asset === code ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-slate hover:text-ink"}`}>
+          <input type="radio" name="asset" value={code} checked={f.asset === code} onChange={() => setF({ ...f, asset: code })} className="sr-only" />
+          {code}
+        </label>
+      ))}
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full max-w-[780px] px-4 md:px-6">
       <PageHeader flush title="Post a job" />
@@ -74,24 +86,14 @@ export default function NewJob() {
           </fieldset>
         )}
 
-        {/* One currency for the whole job, whichever way it is paid. */}
-        <fieldset>
-          <legend className="label">Paid in</legend>
-          <div className="inline-grid grid-cols-2 gap-1 rounded-full bg-cloud p-1">
-            {(["USDC", "XLM"] as const).map((code) => (
-              <label key={code} className={`min-h-10 cursor-pointer rounded-full px-5 text-center text-sm font-semibold leading-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-cobalt ${f.asset === code ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-slate hover:text-ink"}`}>
-                <input type="radio" name="asset" value={code} checked={f.asset === code} onChange={() => setF({ ...f, asset: code })} className="sr-only" />
-                {code}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
         <PositionsField value={details} onChange={setDetails} />
 
         {byMilestone ? (
           <div>
-            <p className="label">Milestones</p>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="label mb-0">Milestones</p>
+              <p className="flex items-center gap-2.5 text-sm font-semibold"><span aria-hidden>Paid in</span>{paidIn}</p>
+            </div>
             <ol className="space-y-3">
               {parts.map((p, i) => (
                 <li key={i} className="rounded-2xl border border-line bg-cloud/60 p-3.5">
@@ -127,10 +129,12 @@ export default function NewJob() {
           </div>
         ) : (
           <div><label className="label" htmlFor="b">Budget</label>
-            <div className="relative sm:max-w-xs">
-              <input id="b" className="field tabular" style={{ paddingRight: "4rem" }} inputMode="decimal" placeholder="0.00" value={f.budget} onChange={set("budget")} required />
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm font-semibold text-slate">{f.asset}</span>
+            {/* The amount and the currency it is paid in, side by side. */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <input id="b" className="field tabular min-w-0 flex-1 basis-28 sm:max-w-xs" inputMode="decimal" placeholder="0.00" value={f.budget} onChange={set("budget")} aria-describedby="b-in" required />
+              {paidIn}
             </div>
+            <span id="b-in" className="sr-only">Paid in {f.asset}</span>
             <FiatValue asset={f.asset} amount={f.budget} hideUsdForUsdc className="hint block" />
           </div>
         )}

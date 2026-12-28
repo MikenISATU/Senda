@@ -18,7 +18,8 @@ export function TipModal({ open, onClose, postId, username, onTipped }: { open: 
         onSubmit={(e) => {
           e.preventDefault();
           onClose();
-          run(() => api<PreparedIntent>("/api/tips/prepare", { body: { postId, username: postId ? undefined : username, amount, asset } }), { onConfirmed: onTipped });
+          // Once confirmed, the tip is sent behind a small line at the bottom, so the feed can be scrolled meanwhile.
+          run(() => api<PreparedIntent>("/api/tips/prepare", { body: { postId, username: postId ? undefined : username, amount, asset } }), { onConfirmed: onTipped, background: { sending: `Sending your tip to @${username}`, done: `Tip sent to @${username}` } });
         }}
         className="space-y-4"
       >
