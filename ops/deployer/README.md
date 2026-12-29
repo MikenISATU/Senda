@@ -59,7 +59,7 @@ Platform wallets (testnet):
 
 All three have the testnet USDC trustline. Full records, transaction hashes and live checks: `manifests/testnet-2026-10-24T14-51-22-296Z.json` (escrow, vault), `manifests/testnet-2026-11-14T05-15-32-451Z.json` (fee splitter, escrow re-pointed) `manifests/testnet-2026-12-22T00-59-04-376Z.json` (creator pay, first handle registry) and `manifests/testnet-2026-12-25T22-40-22-301Z.json` (the handle registry in use, with creator pay carried over unchanged).
 
-`creator_pay` and `handle_registry` were uploaded and deployed by a throw-away testnet account (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`) that has no role in either contract. Their admin is the deployer wallet above.
+The contracts of the weekly deliverables (`creator_pay`, `handle_registry` and the ones after them) were uploaded and deployed by the second deployer wallet (`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`). It is the wallet used for those deployments and has no role in any of the contracts. Their admin is the deployer wallet above.
 
 ## Refilling the faucet wallet with test USDC
 
