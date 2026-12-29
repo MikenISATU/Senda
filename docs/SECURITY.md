@@ -33,7 +33,8 @@
 | Private content leakage | Premium body in a separate RLS-protected table; premium/chat files in private buckets served by 5-10 minute signed URLs after entitlement/membership checks |
 
 ## Known gaps before mainnet
-- Independent audit of `job_escrow` and `fee_splitter` (and of `usdc_earn_vault` if ever used).
+- Independent audit of `job_escrow`, `fee_splitter`, `creator_pay` and `handle_registry` (and of `usdc_earn_vault` if ever used).
+- `creator_pay` and `handle_registry` are deployed on testnet and tested, but the app does not call them yet, so they have had no real use. `creator_pay` sends every payment through `fee_splitter`, so it trusts that contract and its admin: fee rates (capped at 10%), fee recipients and the pause switch apply to it. In `handle_registry` a claim is first come, first served and a pending claim is public before it lands, so a name can be taken by someone faster; the admin can also reserve a free name. Neither can move a handle someone already owns. Records in both are kept alive 90 days at a time and need `keep_alive` (open to anyone) to stay readable without a restore.
 - `fee_splitter` admin is a single key that can change fee recipients and rates (capped at 10%); use a multisig. If a fee recipient loses its USDC trustline, USDC payments through the contract fail until it is restored or the recipients are changed.
 - Upload malware scanning (hook point: `/api/uploads` + attachment registration) is not implemented.
 - CSP uses `'unsafe-inline'` for scripts (Next.js bootstrap); move to nonces for stricter policy.

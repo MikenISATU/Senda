@@ -1,0 +1,162 @@
+{
+  "release": "senda-contracts-0.3.0",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "deployerPublicKey": "GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI",
+  "deployerNote": "A throw-away testnet account used only to upload and deploy. It has no role in either contract: the admin of both is the project deployer wallet below.",
+  "wallets": {
+    "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX",
+    "treasury": "GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO",
+    "community": "GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5"
+  },
+  "sourceCommit": "76af6c44ed079682ff2e3b31f1f2bbe6f90b85ea",
+  "sourceNote": "Built from the contracts/ folder added on top of this commit. The code is identified by wasmSha256 below; the Contracts workflow rebuilds the wasm on every push and fails if a hash differs.",
+  "deployedAt": "2026-12-22T00:59:04.376Z",
+  "tooling": "stellar 28.1.0 (c0f4d0da891bbf214c08b8c5035ae6db80e9a3bd) for build, upload and deploy; rustc 1.97.0",
+  "assets": {
+    "XLM_SAC": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "USDC_SAC": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "USDC_ISSUER": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+  },
+  "contracts": {
+    "creator_pay": {
+      "contractId": "CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C",
+      "wasmSha256": "ab6426eafc60da0d77f2cfe2aff044bc8d84643315bac66da674a6070515415d",
+      "wasmHash": "ab6426eafc60da0d77f2cfe2aff044bc8d84643315bac66da674a6070515415d",
+      "uploadTx": "1d7580c165baa6a3367db22adf21dd7ee5e7d42494a9002066a0717c6edcc5d8",
+      "deployTx": "aa5c5de00b0bcb2668fda547d7f385041f78b150dfc10c2403896b9f20b2563d",
+      "explorer": "https://stellar.expert/explorer/testnet/contract/CASKRMVBZUHLWUL5M54IITDIXFIJSWP66H2E7CHGCATFQO7DQK4FLI7C",
+      "constructor": {
+        "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX",
+        "fee_splitter": "CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J"
+      },
+      "onChainConfig": {
+        "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX",
+        "fee_splitter": "CAYT5ITMELZZRGSI3VXCLZYM4XUYLCVRGBIWNJN4POQFJXBCUMA4PG3J"
+      },
+      "feeSplitterAtDeploy": {
+        "config": {
+          "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX",
+          "paused": false,
+          "platform_fee_bps": 250,
+          "send_fee_bps": 50
+        },
+        "shares": [
+          {
+            "bps": 8000,
+            "to": "GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO"
+          },
+          {
+            "bps": 2000,
+            "to": "GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5"
+          }
+        ]
+      },
+      "permissions": "admin: two-step handover of the admin role, upgrade after a 7-day timelock. Nothing else: no function lets the admin change a post, a price, a split, a payment or anyone's access. The fee splitter address is fixed. creator: list a post, stop or restart its sale. buyer: buy once."
+    },
+    "handle_registry": {
+      "contractId": "CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ",
+      "wasmSha256": "f715c37b3708a364f4b8dedf95a925776c4ee198c90d6cfef8717c2e9450e9c5",
+      "wasmHash": "f715c37b3708a364f4b8dedf95a925776c4ee198c90d6cfef8717c2e9450e9c5",
+      "uploadTx": "3864ff7f818b3355bb45cd34826d7173db52f19818b56193b8b083570bed6860",
+      "deployTx": "bb1bb79cedb957e0fdc0e10d4221de82152948f009ad89f0ecddfff303440c3c",
+      "explorer": "https://stellar.expert/explorer/testnet/contract/CDSHYJ6FPNIN32Z35WFXLOU4FUD2PSZ3IGKNU4BOBGCJ5ZXSTWDBBXLJ",
+      "constructor": {
+        "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX",
+        "reserved": [
+          "admin",
+          "senda",
+          "support",
+          "help",
+          "api",
+          "settings",
+          "wallet",
+          "jobs",
+          "explore",
+          "home",
+          "login",
+          "earn",
+          "messages",
+          "mediator",
+          "system",
+          "root",
+          "sendastellar",
+          "treasury",
+          "community",
+          "official",
+          "security"
+        ]
+      },
+      "onChainConfig": {
+        "admin": "GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX"
+      },
+      "permissions": "admin: reserve or free names nobody owns, two-step handover of the admin role, upgrade after a 7-day timelock. No function lets the admin take, move or re-point a handle someone owns. owner: update the target, transfer (new owner signs too), release."
+    }
+  },
+  "liveChecks": {
+    "ranAt": "2026-12-22T01:00:15.731Z",
+    "note": "All accounts below are throw-away testnet accounts funded by Friendbot.",
+    "splitPurchase10Xlm": {
+      "postId": "f9d97170c4512ef2ea4fee20ac20a366942dd65bfc4545d2ed9aafdddd4b355c",
+      "listTx": "0c6d73be98097aa5d8d52d07a656288bdc99b18dc8228df09a2a38cbd729e142",
+      "purchaseTx": "033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/033cadb8bf9971757134d701434422a41e3bd28cc1123ef5f7312ec1d7aabeba",
+      "price": "10.0000000",
+      "feeBps": 250,
+      "feeReturned": "2500000",
+      "buyer": "GDEPLAKJCNKWJTD77PMATQFITOVE5ARTCUHXWFF3N4WYDBCOAPQ67ZPS",
+      "received": {
+        "writer50": {
+          "address": "GB6D3FFTWTLAGF5QY4HTHERHRUYIGCMYX5L2UOVJ7BGS2MWHIOY4MZEA",
+          "got": "4.8750000"
+        },
+        "photographer30": {
+          "address": "GB6ZALLSQFP6MMCULMVMYT7NQV2DAW2XZGEHLBKB4WV4PUOXE2Y37XHE",
+          "got": "2.9250000"
+        },
+        "editor20": {
+          "address": "GBX67JD2YEPMX6REMXU5UYI7BLOYR55UMS5HMWFMDF5NQIH6RRXGXWLA",
+          "got": "1.9500000"
+        },
+        "feeRecipients": [
+          {
+            "address": "GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO",
+            "shareBps": 8000,
+            "got": "0.2000000"
+          },
+          {
+            "address": "GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5",
+            "shareBps": 2000,
+            "got": "0.0500000"
+          }
+        ]
+      },
+      "creatorPayBalanceAfter": "0.0000000",
+      "buyerHasAccess": true,
+      "secondPurchaseRefused": "Error #7 AlreadyOwned",
+      "networkFeeXlm": 3.0943247,
+      "ledger": 6375507
+    },
+    "fiveWayPurchase5Xlm": {
+      "postId": "9ee8d5e12fcb0935998a1d89378f1ff43d932d9839c61c8d89cd6f9fdbfd5cbc",
+      "listTx": "2d74c8eb9acd5b6a458648fc90e24f8c47a0dba6466998cb288cf61e01daf7db",
+      "purchaseTx": "d0deeb49e343b546132f9f9a6db56e8f149ed45be981bfcc9b1514f06432c968",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d0deeb49e343b546132f9f9a6db56e8f149ed45be981bfcc9b1514f06432c968",
+      "feeReturned": "1250000",
+      "networkFeeXlm": 0.2105578
+    },
+    "handleClaim": {
+      "handle": "senda_demo",
+      "claimTx": "18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/18b4455f65717de06676a8c119a9c3fd9c0e5030db7dc2cee8b8ca9d8066143a",
+      "owner": "GBGFV5EOG43WWHYMDSLFJV3A22D77GS6AMCEIMMZBANZUKEF4NS4RKYC",
+      "resolvesTo": "GBGFV5EOG43WWHYMDSLFJV3A22D77GS6AMCEIMMZBANZUKEF4NS4RKYC",
+      "secondClaimRefused": "Error #2 HandleTaken",
+      "reservedNameRefused": "Error #3 HandleReserved",
+      "networkFeeXlm": 0.5249545,
+      "ledger": 6375511
+    },
+    "listPostNetworkFeeXlm": 0.7635279,
+    "networkFeeNote": "Network fees paid in test XLM by the throw-away accounts. Testnet storage rent is priced high. The first purchase cost more than the second; the reason was not traced."
+  }
+}

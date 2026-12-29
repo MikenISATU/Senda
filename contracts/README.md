@@ -5,6 +5,8 @@
 | `shared` | Checked fee math, TTL constants, upgrade record | tested |
 | `fee_splitter` | Pays the recipient and splits Senda's fee between the treasury and community wallets in one transaction (`pay`); pays out job fees the escrow sends it (`distribute`, open to anyone) | 13 tests incl. property tests; live on testnet |
 | `job_escrow` | Funded freelance escrow: proof, revision, approve, refund, dispute, timelocked upgrade, guardian pause (new funding only). Its fee goes to `fee_splitter` | 23 tests incl. property tests; live on testnet |
+| `creator_pay` | Paid posts with up to 5 co-creators: `list_post`, `purchase`, `has_access`. Every payment goes through `fee_splitter.pay`; the contract never holds money | 17 tests incl. property test; live on testnet, not used by the app yet |
+| `handle_registry` | Usernames on Stellar: `claim`, `resolve`, `transfer` (both sign), owner-only `update`, `release` | 18 tests incl. property tests; live on testnet, not used by the app yet |
 | `usdc_earn_vault` | Pooled share vault over an audited Blend v2 pool. **Unaudited: testnet only.** When `SOROBAN_USDC_EARN_VAULT_CONTRACT_ID` is set the app's Earn goes through it; otherwise users supply to Blend directly. | 7 tests incl. property test; mainnet blocked unless `EARN_VAULT_AUDITED=true` |
 
 The treasury and community wallets are plain Stellar accounts (use multisig accounts on mainnet). `fee_splitter` only ever sends to them; it never holds user money.
@@ -14,9 +16,14 @@ The treasury and community wallets are plain Stellar accounts (use multisig acco
 ```bash
 cargo test                       # native unit + property tests
 stellar contract build           # builds target/wasm32v1-none/release/*.wasm
+node ../ops/deployer/scripts/check-wasm-hashes.mjs   # built wasm == code deployed on testnet
 ```
 
 `stellar contract build` needs the `wasm32v1-none` target: `rustup target add wasm32v1-none`.
+
+## CI
+
+`.github/workflows/contracts.yml` runs on every push and pull request that touches the contracts. It has two jobs: every contract test (`cargo test --locked`), and a rebuild of the wasm that is compared with the hashes recorded at deployment. The rebuild uses Rust 1.97.0 and Stellar CLI 28.1.0, the versions the deployed code was built with, and the CLI download is checked against a pinned SHA-256. The workflow has read-only access and never deploys or holds a key.
 
 ## Escrow invariants (enforced by tests)
 
@@ -39,6 +46,28 @@ stellar contract build           # builds target/wasm32v1-none/release/*.wasm
 4. Only allow-listed tokens. Only the payer can authorise a `pay`.
 5. `distribute` hands out the contract's whole balance by share and can be called by anyone, even while `pay` is paused.
 6. Only the admin can change rates, recipients or tokens; admin handover is two-step; upgrades wait 7 days.
+
+## Creator pay invariants (enforced by tests)
+
+1. A purchase takes exactly `price` from the buyer. Co-creators and fee recipients together receive exactly `price`. The contract's balance and the fee splitter's balance stay at zero.
+2. Money only moves through `fee_splitter.pay`, straight from the buyer to each destination. The fee rate, fee recipients, allowed tokens and pause switch are the splitter's.
+3. Splits total 100%, have 1 to 5 distinct recipients with a share above zero, and are fixed at listing. The price is fixed too, and must be large enough that every co-creator is owed at least the smallest unit. The last co-creator absorbs rounding dust.
+4. A post id is `sha256(creator_xdr || salt)` computed on-chain, so nobody can take or block another creator's id.
+5. A buyer pays for a post at most once. The creator and co-creators have access without paying and cannot buy their own post.
+6. A purchase is all or nothing: if any payment fails (not enough money, splitter paused), nobody is paid and no access is given.
+7. Only the buyer can authorise a purchase. Only the creator can list a post or stop its sale, and stopping a sale never removes access already bought.
+8. The admin has no function that touches a post, a price, a split, a payment or anyone's access. The fee splitter address is fixed at deployment. Admin handover is two-step; upgrades wait 7 days.
+
+## Handle registry invariants (enforced by tests)
+
+1. A handle is 3 to 20 characters of `a-z`, `0-9` and `_`, checked on-chain: the same rule as Senda usernames. No capitals and no other characters, so two handles can never look alike.
+2. A handle has at most one owner and an account owns at most one handle. The first valid claim wins. Reserved and taken handles cannot be claimed.
+3. Only the owner can `update` where the handle points or `release` it. Nobody can claim on behalf of someone else.
+4. `transfer` needs the owner's and the new owner's signatures, and points the handle at the new owner, so the old owner cannot keep receiving its payments.
+5. A released handle cannot be claimed by anyone for 30 days.
+6. The admin can reserve or free names nobody owns and nothing else: no function lets it take, move or re-point a handle someone owns. Admin handover is two-step; upgrades wait 7 days.
+
+Known limits of both: records are kept alive for 90 days at a time and anyone can extend them with `keep_alive` (an expired record is archived, not deleted, and can be restored). A handle claim is first come, first served, and a pending claim is public before it lands, so someone could claim the same name first; the registry never moves money.
 
 ## Vault invariants (enforced by tests)
 

@@ -46,8 +46,13 @@ export function sha256File(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+/** The transaction hash in the CLI's output. A deploy also prints the wasm hash, which is not it. */
 export function txHashFrom(text) {
-  const m = text.match(/transaction hash is ([0-9a-f]{64})/i) || text.match(/\b([0-9a-f]{64})\b/);
+  const m =
+    text.match(/\/tx\/([0-9a-f]{64})\b/i) ||
+    text.match(/signing transaction:?\s+([0-9a-f]{64})/i) ||
+    text.match(/transaction hash is ([0-9a-f]{64})/i) ||
+    text.match(/\b([0-9a-f]{64})\b/);
   return m ? m[1] : null;
 }
 
