@@ -305,7 +305,8 @@ All on Stellar testnet. Click an address to see its full history.
 
 | Wallet | Address | What it does |
 |---|---|---|
-| Deployer | [`GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX`](https://stellar.expert/explorer/testnet/account/GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX) | Deployed the contracts. Admin of all three; guardian and mediator of the job escrow. |
+| Deployer | [`GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX`](https://stellar.expert/explorer/testnet/account/GCWPFDF44ISIKDKC6I4KCV6LP3BHHG55JWGEZJE4NTI4O6Q4ZPGF66SX) | Admin of every contract; guardian and mediator of the job escrow. Deployed the first contracts (October and November 2026). |
+| Second deployer | [`GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI`](https://stellar.expert/explorer/testnet/account/GBTGV3H43OUNAL7UKRX3Q2NMHB3MCXUGDI6SOSCKQB7M5OAQRKWFLKMI) | The wallet used to deploy the contracts of the weekly deliverables, so the explorer shows it as their creator: Week 1 ([#2](https://github.com/MikenISATU/Senda/pull/2), [#5](https://github.com/MikenISATU/Senda/pull/5)) and Week 2 ([#6](https://github.com/MikenISATU/Senda/pull/6)). It has no role in the contracts it deploys: each is created with the Deployer wallet as its admin. |
 | Treasury | [`GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO`](https://stellar.expert/explorer/testnet/account/GAJFQEBCRMK6REOVYEJRJKFFX3E5AONAO4M5HPL3SVPVQ7HLG5FYYNCO) | Receives 80% of every fee. Also hands out free test money to new users and pays out test-network swaps (the test swap pool). |
 | Community | [`GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5`](https://stellar.expert/explorer/testnet/account/GAASQI4VUVKFQTV3Y2T7FX6LSRL4OXKKDLWKALJXPRUTTXVPFB2XLRF5) | Receives 20% of every fee. |
 
