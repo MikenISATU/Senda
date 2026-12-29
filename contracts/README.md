@@ -4,7 +4,7 @@
 |---|---|---|
 | `shared` | Checked fee math, TTL constants, upgrade record | tested |
 | `fee_splitter` | Pays the recipient and splits Senda's fee between the treasury and community wallets in one transaction (`pay`); pays out job fees the escrow sends it (`distribute`, open to anyone) | 13 tests incl. property tests; live on testnet |
-| `job_escrow` | Funded freelance escrow: proof, revision, approve, refund, dispute, timelocked upgrade, guardian pause (new funding only). Its fee goes to `fee_splitter` | 23 tests incl. property tests; live on testnet |
+| `job_escrow` | Funded freelance escrow: proof, revision, approve, refund, dispute, timelocked upgrade, guardian pause (new funding only). Its fee goes to `fee_splitter`. Also milestone jobs (`milestones.rs`): one job paid in stages, each milestone funded, proven, approved, refunded or disputed on its own | 47 tests incl. property tests (23 single-payment, 24 milestone); live on testnet, milestone jobs not used by the app yet |
 | `creator_pay` | Paid posts with up to 5 co-creators: `list_post`, `purchase`, `has_access`. Every payment goes through `fee_splitter.pay`; the contract never holds money | 17 tests incl. property test; live on testnet, not used by the app yet |
 | `handle_registry` | Usernames on Stellar: `claim`, `resolve`, `transfer` (both sign), owner-only `update` (a rename), `release` | 18 tests incl. property tests; live on testnet, not used by the app yet |
 | `usdc_earn_vault` | Pooled share vault over an audited Blend v2 pool. **Unaudited: testnet only.** When `SOROBAN_USDC_EARN_VAULT_CONTRACT_ID` is set the app's Earn goes through it; otherwise users supply to Blend directly. | 7 tests incl. property test; mainnet blocked unless `EARN_VAULT_AUDITED=true` |
@@ -37,6 +37,24 @@ node ../ops/deployer/scripts/check-wasm-hashes.mjs   # built wasm == code deploy
 8. Upgrades are two-step with a 7-day timelock; admin handover is two-step.
 9. Proof must arrive by the deadline. If the client ignores submitted proof for the review window, the freelancer can claim. If no proof arrives by the deadline, anyone can trigger the refund to the client. If the mediator ignores a dispute for 30 days, anyone can trigger the fallback: freelancer paid if proof was pending review when the dispute opened, otherwise client refunded.
 10. Settlement proposals are cleared whenever the job changes state (new proof, revision, dispute).
+
+## Milestone job invariants (enforced by tests)
+
+Milestone jobs are in `job_escrow/src/milestones.rs`, tested in `test_milestones.rs`. The single-payment code and its tests (`test.rs`) are not changed by them.
+
+1. Opening a job records the plan (1 to 10 milestones, each with an amount above zero and a deadline in the future) and moves no money. Only allow-listed tokens.
+2. A milestone is funded once, by the client, with exactly its amount, in any order, before its deadline.
+3. Each milestone runs the single-payment steps on its own: proof by the deadline, revision (at most 5, each extends that milestone's deadline), approval, claim after the review window, refund after the deadline when no proof is waiting, giving up by the freelancer, dispute, mediator split, 30-day fallback.
+4. One milestone never moves another's money. A dispute, refund or release on one leaves the others exactly as they were.
+5. For every finished milestone: `paid_freelancer + paid_fee + refunded_client == amount`. An open milestone has paid nothing.
+6. Partial-release accounting for the job, after every call: `funded == paid_freelancer + paid_fee + refunded_client + locked`, and each of those equals the sum over its milestones.
+7. `total_locked(token) == contract token balance` counts single-payment and milestone money together, after every call, for any order of calls.
+8. Fee, review window and mediator are fixed when the job opens; later admin changes do not reach it. The fee is paid to whoever collects fees at the time of the payout, as for single-payment jobs.
+9. Job ids are `sha256(client_xdr || salt || "milestones")`: nobody can squat another client's id, and a milestone job never shares an id with a single-payment job. Each kind is reachable only through its own functions.
+10. Pause blocks opening and funding only. Every way out keeps working.
+11. No function lets admin, guardian or mediator route a milestone's money to themselves.
+
+Not in milestone jobs: the mutual settlement proposal (`propose_settlement`) stays a single-payment feature.
 
 ## Fee splitter invariants (enforced by tests)
 

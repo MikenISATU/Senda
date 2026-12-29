@@ -26,10 +26,19 @@
 //!   timelock. Use a multisig admin; users can watch `pending_upgrade`.
 //! * Pausing blocks new funding only. Refunds, approvals and dispute exits always work.
 //! * `total_locked(token)` always equals the sum of non-terminal job amounts.
+//!
+//! Jobs paid in stages are in `milestones.rs`: one agreement, several milestones, each
+//! funded, proven, approved, refunded or disputed on its own. Nothing in this file
+//! changes for them; a single-payment job works exactly as before.
 
+mod milestones;
 mod storage;
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_milestones;
+
+pub use milestones::{Milestone, MilestoneJob, MilestoneStatus, MAX_MILESTONES};
 
 use senda_shared::{split_fee, PendingUpgrade, MAX_FEE_BPS, UPGRADE_DELAY_SECS};
 use soroban_sdk::{
@@ -73,6 +82,8 @@ pub enum Error {
     Overflow = 20,
     NoPendingAdmin = 21,
     DeadlinePassed = 22,
+    MilestoneNotFound = 23,
+    InvalidMilestones = 24,
 }
 
 #[contracttype]
