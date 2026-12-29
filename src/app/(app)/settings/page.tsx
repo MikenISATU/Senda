@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/app/AppShell";
 import { ThemePicker } from "@/components/app/ThemeToggle";
 import { Avatar, Notice } from "@/components/ui/bits";
 import { useSession } from "@/lib/client/session";
+import { squarePhoto } from "@/lib/client/photo";
 import { uploadFile } from "@/lib/client/upload";
 
 export default function SettingsPage() {
@@ -36,7 +37,7 @@ export default function SettingsPage() {
           <label className="btn-outline cursor-pointer">Change photo
             <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return;
-              try { const up = await uploadFile(s.api, f, "avatar"); await save(up.avatarPath); } catch (x) { setMsg({ tone: "danger", text: (x as Error).message }); }
+              try { const up = await uploadFile(s.api, await squarePhoto(f), "avatar"); await save(up.avatarPath); } catch (x) { setMsg({ tone: "danger", text: (x as Error).message }); }
             }} />
           </label>
         </div>

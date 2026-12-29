@@ -1,9 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import useSWRInfinite from "swr/infinite";
 import { Empty, Notice } from "@/components/ui/bits";
 import { FeedSkeleton } from "@/components/ui/Loading";
 import { useSession } from "@/lib/client/session";
+import { useScrollMemory } from "@/lib/client/useScrollMemory";
 import type { Post } from "@/lib/client/types";
 import { PostCard } from "./PostCard";
 
@@ -15,6 +17,8 @@ export function Feed({ query, empty, prepend }: { query: string; empty: React.Re
     (i, prev: Page | null) => (i === 0 ? `/api/posts?${query}` : prev?.next ? `/api/posts?${query}&before=${encodeURIComponent(prev.next)}` : null),
     (u: string) => api<Page>(u),
   );
+  // Coming back from a post returns to the same place in this list (see useScrollMemory).
+  useScrollMemory(`${usePathname()}?${query}`, !!data);
   const items = data?.flatMap((p) => p.items) ?? [];
   const more = data?.[data.length - 1]?.next;
   return (

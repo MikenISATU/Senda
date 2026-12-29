@@ -224,6 +224,24 @@ describe("review fixes", () => {
     expect((await db.query<{ n: number }>("select count(*)::int n from comments")).rows[0].n).toBe(0);
     expect((await db.query<{ n: number }>("select count(*)::int n from comment_reactions")).rows[0].n).toBe(0);
   });
+  it("0014: the profile banner can be run twice, is in the one-file setup, starts empty, and cannot be written from the browser", async () => {
+    const db = await freshDb();
+    const sql = readFileSync("supabase/migrations/20261229000014_profile_banner.sql", "utf8");
+    await db.exec(sql);
+    expect(readFileSync("supabase/RUN_THIS_IN_SUPABASE.sql", "utf8")).toContain(sql.trim());
+    await db.exec(`insert into profiles (id, username) values ('${A}','alice'),('${B}','bob')`);
+    const banner = async (id: string) => (await db.query<{ banner_url: string | null }>(`select banner_url from profiles where id = '${id}'`)).rows[0].banner_url;
+    // People who joined before banners have none; nothing else about them changes.
+    expect(await banner(A)).toBeNull();
+    await db.exec(`update profiles set banner_url = 'https://files.test/avatars/${A}/b.jpg' where id = '${A}'`);
+    // The browser can read a banner and cannot set one, its own included.
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${B}"}', false);`);
+    expect(await banner(A)).toBe(`https://files.test/avatars/${A}/b.jpg`);
+    await db.exec(`update profiles set banner_url = 'https://evil.test/x.jpg'`).catch(() => undefined);
+    await db.exec(`reset role`);
+    expect(await banner(A)).toBe(`https://files.test/avatars/${A}/b.jpg`);
+    expect(await banner(B)).toBeNull();
+  });
   it("counts a share when it is made and takes it off when the share is taken back", async () => {
     const db = await freshDb();
     const P = "00000000-0000-0000-0000-0000000000d1";

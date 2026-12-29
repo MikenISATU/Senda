@@ -10,6 +10,7 @@ import { ErrorScreen, OfflineBar } from "@/components/ui/ErrorNote";
 import { Skeleton, Splash } from "@/components/ui/Loading";
 import { badgeText, useUnread } from "@/lib/client/notifications";
 import { useSession } from "@/lib/client/session";
+import { onMenuTap } from "@/lib/client/useScrollMemory";
 import { Logo } from "@/components/Logo";
 import { AccountMenu } from "./AccountMenu";
 import { JobSearch } from "./JobSearch";
@@ -69,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {nav.map(({ href, label, icon: Icon }) => {
             const on = active(href);
             return (
-              <Link key={href} href={href} aria-current={on ? "page" : undefined}
+              <Link key={href} href={href} aria-current={on ? "page" : undefined} onClick={() => onMenuTap(path, href)}
                 className={`tap flex items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold transition-colors ${on ? "bg-white text-ink ring-1 ring-line" : "text-slate hover:bg-white/60 hover:text-ink"}`}>
                 <span className={`grid size-9 place-items-center rounded-xl ${on ? "grad" : "bg-white ring-1 ring-line"}`}><Icon size={18} aria-hidden /></span>
                 {label}
@@ -113,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const on = active(href) && label !== "Post";
             return (
               <li key={label}>
-                <Link href={href} aria-current={on ? "page" : undefined} aria-label={label}
+                <Link href={href} aria-current={on ? "page" : undefined} aria-label={label} onClick={() => onMenuTap(path, href)}
                   className={`flex min-h-16 flex-col items-center justify-center gap-1 ${on ? "text-ink" : "text-slate"}`}>
                   {label === "Post" ? <span className="grad grid size-11 place-items-center rounded-2xl"><Icon size={22} aria-hidden /></span> : <Icon size={23} aria-hidden strokeWidth={on ? 2.4 : 1.9} />}
                   {label !== "Post" && <span className={`size-1.5 rounded-full ${on ? "bg-mint" : "bg-transparent"}`} aria-hidden />}

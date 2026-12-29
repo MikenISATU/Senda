@@ -10,11 +10,13 @@ const RULES = {
   post: { bucket: "public-media", mimes: [...IMAGE, "video/mp4"], max: 25 * 1024 * 1024 },
   premium: { bucket: "premium-media", mimes: [...IMAGE, "video/mp4", "application/pdf", "application/zip"], max: 25 * 1024 * 1024 },
   avatar: { bucket: "avatars", mimes: ["image/png", "image/jpeg", "image/webp"], max: 2 * 1024 * 1024 },
+  // A profile banner sits beside profile photos: same public folder, same limits. The app shrinks it before upload.
+  banner: { bucket: "avatars", mimes: ["image/png", "image/jpeg", "image/webp"], max: 2 * 1024 * 1024 },
   chat: { bucket: "chat-attachments", mimes: null, max: 25 * 1024 * 1024 },
 } as const;
 
 const Body = z.object({
-  purpose: z.enum(["post", "premium", "avatar", "chat"]),
+  purpose: z.enum(["post", "premium", "avatar", "banner", "chat"]),
   fileName: z.string().min(1).max(120),
   mime: z.string().min(3).max(100),
   size: z.number().int().positive(),
@@ -42,5 +44,5 @@ export const POST = route(async (req: NextRequest) => {
   }
   const r = await db().storage.from(rule.bucket).createSignedUploadUrl(path);
   if (r.error) throw new Error(r.error.message);
-  return ok({ bucket: rule.bucket, path, token: r.data.token, signedUrl: r.data.signedUrl, avatarPath: b.purpose === "avatar" ? `avatars/${path}` : undefined });
+  return ok({ bucket: rule.bucket, path, token: r.data.token, signedUrl: r.data.signedUrl, avatarPath: b.purpose === "avatar" ? `avatars/${path}` : undefined, bannerPath: b.purpose === "banner" ? `avatars/${path}` : undefined });
 });
