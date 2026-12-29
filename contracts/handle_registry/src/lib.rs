@@ -2,13 +2,13 @@
 #![allow(deprecated)]
 //! # Senda handle registry
 //!
-//! Usernames on Stellar. A handle such as `amara_ng` belongs to one account
-//! and points to the address that should be paid when someone sends to it.
+//! Usernames on Stellar. A handle such as `amara_ng` belongs to one account,
+//! and sending to the handle pays that account.
 //!
 //! ```text
-//! claim(owner, "amara_ng")            amara_ng -> owner, pays owner
-//! resolve("amara_ng")                 -> the address to pay
-//! update("amara_ng", new_target)      owner only: pay a different address
+//! claim(owner, "amara_ng")            amara_ng -> owner
+//! resolve("amara_ng")                 -> the address to pay (its owner)
+//! update("amara_ng", "amara")         owner only: change the name
 //! transfer("amara_ng", new_owner)     owner and new owner both sign
 //! release("amara_ng")                 owner only: give it up
 //! ```
@@ -20,19 +20,28 @@
 //! * A handle has at most one owner, and an account owns at most one handle.
 //!   The first valid claim wins; nobody can claim a handle that is taken or
 //!   reserved.
-//! * Only the owner can change where a handle points, release it, or start a
-//!   transfer. A transfer also needs the new owner's signature, and points
-//!   the handle at the new owner, so the old owner cannot keep receiving
-//!   payments meant for it.
-//! * A released handle cannot be claimed for 30 days, so a payment sent to a
-//!   name someone just gave up does not reach a stranger.
+//! * A handle always pays its owner. There is no way to point it at another
+//!   address, so whoever resolves a handle learns who controls it too.
+//! * Only the owner can rename a handle, release it, or start a transfer. A
+//!   transfer also needs the new owner's signature.
+//! * A name that is given up, by release or by renaming away from it, cannot
+//!   be claimed for 30 days, so a payment sent to a name someone just left
+//!   does not reach a stranger. That includes the person who left it.
+//! * A rename follows the same rules as a claim: the new name must be valid,
+//!   not reserved, not taken and not cooling down.
+//! * A handle can be renamed straight after it is claimed, and then again
+//!   only 7 days after its last rename. Handing it to someone else does not
+//!   restart that wait.
 //! * The admin can reserve names nobody has claimed and nothing else: there
-//!   is no function that lets it take, move or re-point a handle someone
+//!   is no function that lets it take, move or rename a handle someone
 //!   owns. Upgrades wait 7 days.
 //!
-//! Known limit: a claim is first come, first served, and a pending claim is
+//! Known limits: a claim is first come, first served, and a pending claim is
 //! public before it lands, so someone could claim the same name first. The
-//! registry never moves money, so that costs the name, not funds.
+//! registry never moves money, so that costs the name, not funds. The 7-day
+//! wait belongs to a handle, not to an account: giving a handle up and
+//! claiming a new one is not a rename and is not held back by it. Every name
+//! left either way is locked for 30 days.
 
 mod storage;
 #[cfg(test)]
@@ -46,8 +55,10 @@ use storage::*;
 
 pub const MIN_LEN: u32 = 3;
 pub const MAX_LEN: u32 = 20;
-/// How long a released handle stays unclaimable.
+/// How long a name stays unclaimable after it is released or renamed away from.
 pub const RELEASE_COOLDOWN_SECS: u64 = 30 * 24 * 60 * 60;
+/// How long after a rename the same handle can be renamed again.
+pub const RENAME_WAIT_SECS: u64 = 7 * 24 * 60 * 60;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -64,17 +75,21 @@ pub enum Error {
     NoPendingUpgrade = 9,
     UpgradeNotReady = 10,
     Overflow = 11,
+    SameHandle = 12,
+    RenameTooSoon = 13,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HandleRecord {
-    /// Who controls the handle.
+    /// Who controls the handle, and who is paid when someone sends to it.
     pub owner: Address,
-    /// The address payments to this handle should go to.
-    pub target: Address,
+    /// When the handle was first claimed. A rename and a transfer keep it.
     pub claimed_at: u64,
+    /// The last rename or transfer.
     pub updated_at: u64,
+    /// The last rename, if there has been one. The next is allowed 7 days later.
+    pub renamed_at: Option<u64>,
 }
 
 #[contracttype]
@@ -115,6 +130,33 @@ fn owned(env: &Env, handle: &String) -> HandleRecord {
     rec
 }
 
+/// Refuses a name nobody may take right now: not a valid handle, reserved,
+/// taken, or given up less than 30 days ago. One rule for a claim and a rename.
+fn take_name(env: &Env, handle: &String) {
+    check_valid(env, handle);
+    if is_reserved(env, handle) {
+        panic_with_error!(env, Error::HandleReserved);
+    }
+    if get_record(env, handle).is_some() {
+        panic_with_error!(env, Error::HandleTaken);
+    }
+    if let Some(free_at) = get_free_at(env, handle) {
+        if now(env) < free_at {
+            panic_with_error!(env, Error::CoolingDown);
+        }
+        remove_free_at(env, handle);
+    }
+}
+
+/// Starts the 30 days during which nobody can claim a name that was just left.
+fn cool_down(env: &Env, handle: &String) -> u64 {
+    let free_at = now(env)
+        .checked_add(RELEASE_COOLDOWN_SECS)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow));
+    put_free_at(env, handle, free_at);
+    free_at
+}
+
 #[contractimpl]
 impl HandleRegistry {
     /// `reserved` are names nobody may claim, such as `senda` or `admin`.
@@ -128,45 +170,50 @@ impl HandleRegistry {
 
     // ────────────────────────────── handles ──────────────────────────────
 
-    /// `owner` takes `handle`. It points at the owner until they `update` it.
+    /// `owner` takes `handle`.
     pub fn claim(env: Env, owner: Address, handle: String) {
         owner.require_auth();
         get_config(&env);
-        check_valid(&env, &handle);
-        if is_reserved(&env, &handle) {
-            panic_with_error!(&env, Error::HandleReserved);
-        }
-        if get_record(&env, &handle).is_some() {
-            panic_with_error!(&env, Error::HandleTaken);
-        }
+        take_name(&env, &handle);
         if get_handle_of(&env, &owner).is_some() {
             panic_with_error!(&env, Error::AlreadyHasHandle);
         }
-        if let Some(free_at) = get_free_at(&env, &handle) {
-            if now(&env) < free_at {
-                panic_with_error!(&env, Error::CoolingDown);
-            }
-            remove_free_at(&env, &handle);
-        }
         let t = now(&env);
-        put_record(&env, &handle, &HandleRecord { owner: owner.clone(), target: owner.clone(), claimed_at: t, updated_at: t });
+        put_record(&env, &handle, &HandleRecord { owner: owner.clone(), claimed_at: t, updated_at: t, renamed_at: None });
         put_handle_of(&env, &owner, &handle);
         env.events().publish((symbol_short!("claimed"), owner), handle);
     }
 
-    /// The owner points the handle at a different address. Only the owner can.
-    pub fn update(env: Env, handle: String, new_target: Address) {
+    /// The owner changes their handle from `handle` to `new_handle`. Only the owner can.
+    /// The new name must be free, as for a claim. The old name cannot be claimed by
+    /// anyone for 30 days, the same as a released one. After a rename, the handle
+    /// cannot be renamed again for 7 days.
+    pub fn update(env: Env, handle: String, new_handle: String) {
         let mut rec = owned(&env, &handle);
         get_config(&env);
-        rec.target = new_target.clone();
-        rec.updated_at = now(&env);
-        put_record(&env, &handle, &rec);
-        put_handle_of(&env, &rec.owner, &handle);
-        env.events().publish((symbol_short!("updated"), rec.owner), (handle, new_target));
+        if new_handle == handle {
+            panic_with_error!(&env, Error::SameHandle);
+        }
+        let t = now(&env);
+        if let Some(last) = rec.renamed_at {
+            let again_at = last.checked_add(RENAME_WAIT_SECS).unwrap_or_else(|| panic_with_error!(&env, Error::Overflow));
+            if t < again_at {
+                panic_with_error!(&env, Error::RenameTooSoon);
+            }
+        }
+        take_name(&env, &new_handle);
+        remove_record(&env, &handle);
+        let free_at = cool_down(&env, &handle);
+        rec.updated_at = t;
+        rec.renamed_at = Some(t);
+        put_record(&env, &new_handle, &rec);
+        put_handle_of(&env, &rec.owner, &new_handle);
+        env.events().publish((symbol_short!("updated"), rec.owner), (handle, new_handle, free_at));
     }
 
     /// The owner hands the handle to `new_owner`, who must sign too and must
-    /// not already have one. The handle then points at the new owner.
+    /// not already have one. The handle then pays the new owner. The wait
+    /// after a rename moves with the handle.
     pub fn transfer(env: Env, handle: String, new_owner: Address) {
         let mut rec = owned(&env, &handle);
         new_owner.require_auth();
@@ -180,7 +227,6 @@ impl HandleRegistry {
         let old_owner = rec.owner.clone();
         remove_handle_of(&env, &old_owner);
         rec.owner = new_owner.clone();
-        rec.target = new_owner.clone();
         rec.updated_at = now(&env);
         put_record(&env, &handle, &rec);
         put_handle_of(&env, &new_owner, &handle);
@@ -191,12 +237,9 @@ impl HandleRegistry {
     pub fn release(env: Env, handle: String) {
         let rec = owned(&env, &handle);
         get_config(&env);
-        let free_at = now(&env)
-            .checked_add(RELEASE_COOLDOWN_SECS)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::Overflow));
         remove_record(&env, &handle);
         remove_handle_of(&env, &rec.owner);
-        put_free_at(&env, &handle, free_at);
+        let free_at = cool_down(&env, &handle);
         env.events().publish((symbol_short!("released"), rec.owner), (handle, free_at));
     }
 
@@ -209,10 +252,12 @@ impl HandleRegistry {
     // ─────────────────────────────── views ───────────────────────────────
 
     /// The address to pay for this handle, or nothing if nobody has it.
+    /// A handle always pays its owner.
     pub fn resolve(env: Env, handle: String) -> Option<Address> {
-        get_record(&env, &handle).map(|r| r.target)
+        get_record(&env, &handle).map(|r| r.owner)
     }
 
+    /// Who controls this handle. The same account `resolve` returns.
     pub fn owner_of(env: Env, handle: String) -> Option<Address> {
         get_record(&env, &handle).map(|r| r.owner)
     }
@@ -247,7 +292,7 @@ impl HandleRegistry {
     }
 
     // ──────────────────────────── governance ────────────────────────────
-    // None of these can take, move or re-point a handle someone owns.
+    // None of these can take, move or rename a handle someone owns.
 
     /// Reserves or frees a name. A name someone already owns cannot be reserved.
     pub fn set_reserved(env: Env, handle: String, reserved: bool) {

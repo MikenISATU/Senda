@@ -65,11 +65,11 @@ export type Week1State = {
   network?: string;
   contracts?: { handleRegistry: string; creatorPay: string };
   explorer?: string;
-  /** `pointsTo` is the wallet payments to the handle go to; `pointsToUsername` is its Senda name, when it has one. */
-  me?: { username: string; wallet: string | null; handle: string | null; pointsTo?: string | null; pointsToUsername?: string | null };
+  /** `renameAt` is when the handle can next be renamed (an ISO time), or null when it has never been renamed. It may be in the past. */
+  me?: { username: string; wallet: string | null; handle: string | null; renameAt?: string | null };
 };
 
-export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; target: string | null; ownerUsername: string | null; targetUsername?: string | null };
+export type Week1Handle = { handle: string; available: boolean; reserved: boolean; owner: string | null; ownerUsername: string | null; renameAt?: string | null };
 
 /**
  * A hand-over waiting for its owner's approval. `hash` is what the owner's wallet signs: an approval of

@@ -25,7 +25,7 @@ function useSettled(value: string, ms = 350) {
 /**
  * The Week 1 test page. Not part of the product: a plain screen for trying the two Week 1
  * contracts on the test network with real Senda accounts.
- *   1. handle_registry: claim a handle and read it back, then re-point it, hand it to someone or give it up
+ *   1. handle_registry: claim a handle and read it back, then rename it, hand it to someone or give it up
  *   2. creator_pay: list a post whose price is shared between people
  *   3. creator_pay: buy it from another account and see who was paid and who has access
  * Every step is signed by the person's own wallet, through the same review screen as a payment.
@@ -93,7 +93,7 @@ export default function Week1TestPage() {
         <section className="sheet space-y-4 p-5" aria-labelledby="w1-handle">
           <div>
             <h2 id="w1-handle" className="text-xl font-semibold">1. Claim a handle</h2>
-            <p className="mt-1 text-sm text-slate">Your username, held by your wallet on the handle registry. One wallet holds one handle. Once you hold one you can re-point it, hand it to someone or give it up.</p>
+            <p className="mt-1 text-sm text-slate">Your username, held by your wallet on the handle registry. One wallet holds one handle. Once you hold one you can rename it, hand it to someone or give it up.</p>
           </div>
           {mine && <Notice tone="success">Your wallet holds <b>@{mine}</b> on the registry.</Notice>}
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (claimBlock || !typedHandle) return; run(() => api<PreparedIntent>("/api/week1", { body: { action: "claim", handle: typedHandle } }), { onConfirmed: (s) => { record(`Claimed @${typedHandle}`)(s); state.mutate(); lookup.mutate(); } }); }}>
@@ -106,11 +106,11 @@ export default function Week1TestPage() {
               <button className="btn-primary" disabled={!!claimBlock || !typedHandle || !found}>Claim handle</button>
             </div>
             <p id="w1-h-help" className={`hint ${handleBad ? "text-danger" : ""}`} role="status">
-              {handleBad ?? (!typedHandle ? "3 to 20 letters, numbers or underscores." : !found ? "Checking the registry..." : found.available ? <>@{found.handle} is free.</> : found.reserved ? <>@{found.handle} is reserved and cannot be claimed.</> : !found.owner ? <>@{found.handle} was given up recently and is not free yet.</> : <>@{found.handle} is held by {found.ownerUsername ? <b className="text-ink">@{found.ownerUsername}</b> : "wallet"} <span className="tabular">{shortAddr(found.owner)}</span> and points to <span className="tabular">{shortAddr(found.target)}</span>.</>)}
+              {handleBad ?? (!typedHandle ? "3 to 20 letters, numbers or underscores." : !found ? "Checking the registry..." : found.available ? <>@{found.handle} is free.</> : found.reserved ? <>@{found.handle} is reserved and cannot be claimed.</> : !found.owner ? <>@{found.handle} was given up recently and is not free yet.</> : <>@{found.handle} is held by {found.ownerUsername ? <b className="text-ink">@{found.ownerUsername}</b> : "wallet"} <span className="tabular">{shortAddr(found.owner)}</span>.</>)}
             </p>
           </form>
           {mine && me?.wallet
-            ? <HandleTools handle={mine} wallet={me.wallet} pointsTo={me.pointsTo ?? null} pointsToUsername={me.pointsToUsername ?? null} record={record} onChanged={handleChanged} />
+            ? <HandleTools handle={mine} renameAt={me.renameAt ?? null} record={record} onChanged={handleChanged} />
             : <TakeHandle record={record} onChanged={handleChanged} />}
         </section>
 

@@ -68,7 +68,7 @@ fn claim_then_resolve() {
     assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara_ng")));
     assert!(!x.c.is_available(&h(&x, "amara_ng")));
     let rec = x.c.get(&h(&x, "amara_ng")).unwrap();
-    assert_eq!(rec, HandleRecord { owner: x.amara.clone(), target: x.amara.clone(), claimed_at: START, updated_at: START });
+    assert_eq!(rec, HandleRecord { owner: x.amara.clone(), claimed_at: START, updated_at: START, renamed_at: None });
     // Other people and other names are untouched.
     assert_eq!(x.c.handle_of(&x.ben), None);
     assert_eq!(x.c.resolve(&h(&x, "amara")), None);
@@ -131,81 +131,134 @@ fn reserved_names_cannot_be_claimed() {
 // ─────────────────────────────── update ───────────────────────────────
 
 #[test]
-fn the_owner_can_point_the_handle_somewhere_else() {
+fn the_owner_can_rename_their_handle() {
     let x = setup();
-    x.c.claim(&x.amara, &h(&x, "amara"));
-    let savings = Address::generate(&x.env);
+    x.c.claim(&x.amara, &h(&x, "amara_ng"));
+    x.c.claim(&x.ben, &h(&x, "ben_shop"));
     x.env.ledger().set_timestamp(START + 500);
 
-    x.c.update(&h(&x, "amara"), &savings);
+    // A rename follows the rules of a claim.
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "amara_ng")), Err(Ok(ce(Error::SameHandle))));
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "Amara")), Err(Ok(ce(Error::InvalidHandle))));
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "am")), Err(Ok(ce(Error::InvalidHandle))));
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "senda")), Err(Ok(ce(Error::HandleReserved))));
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "ben_shop")), Err(Ok(ce(Error::HandleTaken))));
+    assert_eq!(x.c.try_update(&h(&x, "nobody"), &h(&x, "somebody")), Err(Ok(ce(Error::HandleNotFound))));
+    // None of the refusals changed anything.
+    assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara_ng")));
+    assert_eq!(x.c.get(&h(&x, "amara_ng")).unwrap().renamed_at, None);
+    assert_eq!(x.c.handle_of(&x.ben), Some(h(&x, "ben_shop")));
 
-    assert_eq!(x.c.resolve(&h(&x, "amara")), Some(savings.clone()));
-    // Still Amara's handle: pointing it elsewhere does not give it away.
+    // The first rename can come straight after the claim.
+    x.c.update(&h(&x, "amara_ng"), &h(&x, "amara"));
+
+    // The new name is Amara's and pays Amara.
+    assert_eq!(x.c.resolve(&h(&x, "amara")), Some(x.amara.clone()));
     assert_eq!(x.c.owner_of(&h(&x, "amara")), Some(x.amara.clone()));
     assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara")));
-    assert_eq!(x.c.handle_of(&savings), None);
-    let rec = x.c.get(&h(&x, "amara")).unwrap();
-    assert_eq!((rec.claimed_at, rec.updated_at), (START, START + 500));
-    // And back again.
-    x.c.update(&h(&x, "amara"), &x.amara);
-    assert_eq!(x.c.resolve(&h(&x, "amara")), Some(x.amara.clone()));
-    assert_eq!(x.c.try_update(&h(&x, "nobody"), &savings), Err(Ok(ce(Error::HandleNotFound))));
+    assert_eq!(x.c.get(&h(&x, "amara")).unwrap(), HandleRecord { owner: x.amara.clone(), claimed_at: START, updated_at: START + 500, renamed_at: Some(START + 500) });
+    // The old name pays nobody and belongs to nobody.
+    assert_eq!(x.c.resolve(&h(&x, "amara_ng")), None);
+    assert_eq!(x.c.get(&h(&x, "amara_ng")), None);
+    assert!(!x.c.is_available(&h(&x, "amara_ng")));
+    assert_eq!(x.c.try_update(&h(&x, "amara_ng"), &h(&x, "amara_2")), Err(Ok(ce(Error::HandleNotFound))));
+    // Nobody can pick the old name up for 30 days.
+    assert_eq!(x.c.try_claim(&x.chidi, &h(&x, "amara_ng")), Err(Ok(ce(Error::CoolingDown))));
+
+    // The next rename has to wait 7 days from the last one.
+    assert_eq!(x.c.try_update(&h(&x, "amara"), &h(&x, "amara_2")), Err(Ok(ce(Error::RenameTooSoon))));
+    x.env.ledger().set_timestamp(START + 500 + 7 * DAY - 1);
+    assert_eq!(x.c.try_update(&h(&x, "amara"), &h(&x, "amara_2")), Err(Ok(ce(Error::RenameTooSoon))));
+    assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara")));
+    assert!(x.c.is_available(&h(&x, "amara_2")));
+    x.env.ledger().set_timestamp(START + 500 + 7 * DAY);
+    // Going back to the first name is still not possible: it is locked for 30 days, for Amara too.
+    assert_eq!(x.c.try_update(&h(&x, "amara"), &h(&x, "amara_ng")), Err(Ok(ce(Error::CoolingDown))));
+    x.c.update(&h(&x, "amara"), &h(&x, "amara_2"));
+    // Still one handle per account: renaming again leaves one name, not two.
+    assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara_2")));
+    assert_eq!(x.c.resolve(&h(&x, "amara")), None);
+    assert_eq!(x.c.try_claim(&x.amara, &h(&x, "amara_3")), Err(Ok(ce(Error::AlreadyHasHandle))));
+    assert_eq!(
+        x.c.get(&h(&x, "amara_2")).unwrap(),
+        HandleRecord { owner: x.amara.clone(), claimed_at: START, updated_at: START + 500 + 7 * DAY, renamed_at: Some(START + 500 + 7 * DAY) }
+    );
+    // And the wait starts again from this rename.
+    assert_eq!(x.c.try_update(&h(&x, "amara_2"), &h(&x, "amara_3")), Err(Ok(ce(Error::RenameTooSoon))));
+
+    // Each old name is free again 30 days after it was left, counted from that rename.
+    x.env.ledger().set_timestamp(START + 500 + 30 * DAY - 1);
+    assert_eq!(x.c.try_claim(&x.chidi, &h(&x, "amara_ng")), Err(Ok(ce(Error::CoolingDown))));
+    x.env.ledger().set_timestamp(START + 500 + 30 * DAY);
+    assert!(x.c.is_available(&h(&x, "amara_ng")));
+    assert!(!x.c.is_available(&h(&x, "amara")));
+    x.c.claim(&x.chidi, &h(&x, "amara_ng"));
+    assert_eq!(x.c.resolve(&h(&x, "amara_ng")), Some(x.chidi.clone()));
+    // Amara is where she renamed to, untouched by someone else taking her first name.
+    assert_eq!(x.c.resolve(&h(&x, "amara_2")), Some(x.amara.clone()));
 }
 
 #[test]
 fn update_is_owner_only() {
     let x = setup();
     x.c.claim(&x.amara, &h(&x, "amara"));
-    let args = (h(&x, "amara"), x.ben.clone());
+    let args = (h(&x, "amara"), h(&x, "ben_now"));
 
-    // Ben signs a call that would send Amara's payments to him.
+    // Ben signs a call that would rename Amara's handle.
     sign_as(&x, &x.ben, "update", args.clone());
-    assert!(x.c.try_update(&h(&x, "amara"), &x.ben).is_err());
+    assert!(x.c.try_update(&h(&x, "amara"), &h(&x, "ben_now")).is_err());
     // The admin cannot either.
     sign_as(&x, &x.admin, "update", args.clone());
-    assert!(x.c.try_update(&h(&x, "amara"), &x.ben).is_err());
-    // The address a handle points at is not its owner.
-    sign_as(&x, &x.amara, "update", (h(&x, "amara"), x.chidi.clone()));
-    x.c.update(&h(&x, "amara"), &x.chidi);
-    sign_as(&x, &x.chidi, "update", args.clone());
-    assert!(x.c.try_update(&h(&x, "amara"), &x.ben).is_err());
+    assert!(x.c.try_update(&h(&x, "amara"), &h(&x, "ben_now")).is_err());
     // Nobody signing at all.
     x.env.set_auths(&[]);
-    assert!(x.c.try_update(&h(&x, "amara"), &x.ben).is_err());
-    assert_eq!(x.c.resolve(&h(&x, "amara")), Some(x.chidi.clone()));
+    assert!(x.c.try_update(&h(&x, "amara"), &h(&x, "ben_now")).is_err());
 
-    // Amara signing for one target cannot be replayed for another.
-    sign_as(&x, &x.amara, "update", (h(&x, "amara"), x.amara.clone()));
-    assert!(x.c.try_update(&h(&x, "amara"), &x.ben).is_err());
-    assert_eq!(x.c.resolve(&h(&x, "amara")), Some(x.chidi.clone()));
+    // Amara signing for one new name cannot be replayed for another.
+    sign_as(&x, &x.amara, "update", (h(&x, "amara"), h(&x, "amara_a")));
+    assert!(x.c.try_update(&h(&x, "amara"), &h(&x, "amara_b")).is_err());
+    // Nothing moved, and nothing was locked.
     assert_eq!(x.c.owner_of(&h(&x, "amara")), Some(x.amara.clone()));
+    assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara")));
+    for free in ["ben_now", "amara_a", "amara_b"] {
+        assert!(x.c.is_available(&h(&x, free)));
+    }
+
+    // Her own signature, for exactly this rename, is the only thing that works.
+    sign_as(&x, &x.amara, "update", (h(&x, "amara"), h(&x, "amara_a")));
+    x.c.update(&h(&x, "amara"), &h(&x, "amara_a"));
+    assert_eq!(x.env.auths()[0].0, x.amara);
+    assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "amara_a")));
 }
 
 // ────────────────────────────── transfer ──────────────────────────────
 
 #[test]
-fn transfer_moves_the_handle_and_where_it_points() {
+fn transfer_moves_the_handle_and_who_it_pays() {
     let x = setup();
-    x.c.claim(&x.amara, &h(&x, "shop"));
-    let till = Address::generate(&x.env);
-    x.c.update(&h(&x, "shop"), &till);
+    x.c.claim(&x.amara, &h(&x, "amara_shop"));
+    x.c.update(&h(&x, "amara_shop"), &h(&x, "shop"));
     x.env.ledger().set_timestamp(START + 900);
 
     x.c.transfer(&h(&x, "shop"), &x.ben);
 
     assert_eq!(x.c.owner_of(&h(&x, "shop")), Some(x.ben.clone()));
-    // It now pays Ben, not the old owner's till.
+    // It now pays Ben, not the old owner.
     assert_eq!(x.c.resolve(&h(&x, "shop")), Some(x.ben.clone()));
     assert_eq!(x.c.handle_of(&x.ben), Some(h(&x, "shop")));
     assert_eq!(x.c.handle_of(&x.amara), None);
-    let rec = x.c.get(&h(&x, "shop")).unwrap();
-    assert_eq!((rec.claimed_at, rec.updated_at), (START, START + 900));
+    assert_eq!(x.c.get(&h(&x, "shop")).unwrap(), HandleRecord { owner: x.ben.clone(), claimed_at: START, updated_at: START + 900, renamed_at: Some(START) });
     // Amara has no say any more, and is free to claim a new one.
-    sign_as(&x, &x.amara, "update", (h(&x, "shop"), x.amara.clone()));
-    assert!(x.c.try_update(&h(&x, "shop"), &x.amara).is_err());
+    sign_as(&x, &x.amara, "update", (h(&x, "shop"), h(&x, "my_shop")));
+    assert!(x.c.try_update(&h(&x, "shop"), &h(&x, "my_shop")).is_err());
     x.env.mock_all_auths();
     x.c.claim(&x.amara, &h(&x, "amara"));
     assert_eq!(x.c.resolve(&h(&x, "shop")), Some(x.ben.clone()));
+    // The wait after Amara's rename moved with the handle, so passing a handle between accounts is not a way around it.
+    assert_eq!(x.c.try_update(&h(&x, "shop"), &h(&x, "ben_shop")), Err(Ok(ce(Error::RenameTooSoon))));
+    x.env.ledger().set_timestamp(START + 7 * DAY);
+    x.c.update(&h(&x, "shop"), &h(&x, "ben_shop"));
+    assert_eq!(x.c.handle_of(&x.ben), Some(h(&x, "ben_shop")));
 }
 
 #[test]
@@ -404,5 +457,22 @@ proptest! {
         prop_assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, &a)));
         // The first owner cannot collect a second handle.
         prop_assert!(x.c.try_claim(&x.amara, &h(&x, "zz_spare_name_1")).is_err());
+        // Renaming to the other name works only when nobody holds it, and never leaves an account with two names or none.
+        let renamed = x.c.try_update(&h(&x, &a), &h(&x, &b));
+        if a == b {
+            prop_assert_eq!(renamed, Err(Ok(ce(Error::SameHandle))));
+            prop_assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, &a)));
+        } else {
+            prop_assert_eq!(renamed, Err(Ok(ce(Error::HandleTaken))));
+            prop_assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, &a)));
+            prop_assert_eq!(x.c.owner_of(&h(&x, &b)), Some(x.ben.clone()));
+            x.c.update(&h(&x, &a), &h(&x, "zz_spare_name_1"));
+            prop_assert_eq!(x.c.handle_of(&x.amara), Some(h(&x, "zz_spare_name_1")));
+            prop_assert_eq!(x.c.owner_of(&h(&x, "zz_spare_name_1")), Some(x.amara.clone()));
+            prop_assert_eq!(x.c.owner_of(&h(&x, &a)), None);
+            prop_assert!(!x.c.is_available(&h(&x, &a)));
+            // And not again straight away, whatever the names are.
+            prop_assert_eq!(x.c.try_update(&h(&x, "zz_spare_name_1"), &h(&x, "zz_spare_name_2")), Err(Ok(ce(Error::RenameTooSoon))));
+        }
     }
 }
