@@ -3,7 +3,7 @@
  *  - a banner is cut to a wide strip and shrunk on the device before upload;
  *  - it is uploaded beside profile photos, under its owner's own folder, and nobody can point their banner at someone else's file;
  *  - a database that has not had migration 0014 yet still shows every profile and still saves name, bio and photo;
- *  - only your own profile offers to add, change or remove the banner.
+ *  - the banner is added, changed or removed in Edit profile, on your own profile only; the profile itself has no button for it.
  */
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
@@ -254,20 +254,24 @@ describe("the banner on a profile", () => {
     expect(text(markup)).not.toMatch(/banner/i);
     expect(text(markup)).toContain("Edit profile");
   });
-  it("offers Add a banner on your own profile when you have none", async () => {
+  it("shows the plain strip on your own profile when you have none, with Edit profile as the way to add one", async () => {
     answers["/api/users/miken"] = { ...mine, banner: null };
     const markup = await profilePage();
     expect(markup).toContain("data-banner");
-    expect(markup).toContain("data-change-banner");
-    expect(text(markup)).toContain("Add a banner");
     expect(markup).not.toContain(PIC);
+    expect(text(markup)).toContain("Edit profile");
+    // No button on the strip and nothing on the profile that picks a file: that is all inside Edit profile.
+    expect(markup).not.toContain("data-change-banner");
+    expect(markup).not.toMatch(/type="file"/);
+    expect(text(markup)).not.toMatch(/banner/i);
   });
-  it("shows your banner with a way to change it", async () => {
+  it("shows your banner, again with nothing to press on it", async () => {
     answers["/api/users/miken"] = { ...mine, banner: PIC };
     const markup = await profilePage();
     expect(markup).toContain(`<img src="${PIC}"`);
-    expect(markup).toContain("data-change-banner");
-    expect(text(markup)).toContain("Change banner");
+    expect(text(markup)).toContain("Edit profile");
+    expect(markup).not.toContain("data-change-banner");
+    expect(markup).not.toMatch(/type="file"/);
   });
   it("shows someone else's banner with no way to change it", async () => {
     answers["/api/users/miken"] = { ...theirs, banner: PIC };
@@ -289,6 +293,8 @@ describe("the banner in the edit sheet", () => {
   it("offers Add a banner when there is none, with nothing to remove", async () => {
     const markup = await sheet({ banner: null });
     expect(markup).toContain("data-edit-banner");
+    // The sheet is where pictures are picked: one for the banner, one for the photo.
+    expect(markup.match(/type="file"/g)).toHaveLength(2);
     expect(text(markup)).toContain("Add a banner");
     expect(text(markup)).not.toContain("Remove banner");
   });

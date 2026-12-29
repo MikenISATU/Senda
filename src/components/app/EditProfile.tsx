@@ -7,18 +7,17 @@ import { bannerPhoto as cutBanner, squarePhoto } from "@/lib/client/photo";
 import { useSession } from "@/lib/client/session";
 import { uploadFile } from "@/lib/client/upload";
 
-export const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
+const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
 
 type Picked = { file: File; url: string };
 
 /**
  * Edit your own profile without leaving it: banner, photo, display name and bio in one sheet.
  * A chosen picture is cropped and shrunk on the device and shown at once; nothing is uploaded or saved until Save.
- * `photo` and `bannerPhoto` are pictures already chosen on the profile itself (the camera buttons there).
  * `banner` is the banner the profile has now, or null for none. Left out, banners are not switched on
  * (the database has not had migration 0014) and the sheet has no banner part.
  */
-export function EditProfile({ onClose, onSaved, photo = null, banner, bannerPhoto = null }: { onClose: () => void; onSaved: () => void; photo?: File | null; banner?: string | null; bannerPhoto?: File | null }) {
+export function EditProfile({ onClose, onSaved, banner }: { onClose: () => void; onSaved: () => void; banner?: string | null }) {
   const { api, profile, refresh } = useSession();
   const [name, setName] = useState(profile?.display_name ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
@@ -43,12 +42,8 @@ export function EditProfile({ onClose, onSaved, photo = null, banner, bannerPhot
     } catch (x) { setErr((x as Error).message); }
   }
   useEffect(() => {
-    void choose(photo, "photo");
-    void choose(bannerPhoto, "banner");
     const made = previews.current;
     return () => { for (const u of made) URL.revokeObjectURL(u); };
-  // Only the pictures the sheet was opened with.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const bannersOn = banner !== undefined;

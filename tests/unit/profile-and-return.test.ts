@@ -1,7 +1,7 @@
 /**
  * Three things from 2026-12-29:
  *  - coming back to the feed lands on the same place (the rules; the scrolling itself is checked in a browser);
- *  - your own profile offers Edit profile and a way to change the photo, and nobody else's does;
+ *  - your own profile offers Edit profile, the one way to change it, and nobody else's does;
  *  - a profile photo is cut to a centred square before upload.
  */
 import { createElement } from "react";
@@ -71,13 +71,14 @@ describe("tapping the menu button of the page you are on", () => {
 });
 
 describe("your own profile", () => {
-  it("offers Edit profile and a photo button", async () => {
+  it("offers Edit profile, and no second button on the photo", async () => {
     answers["/api/users/miken"] = { profile: me, wallet: null, following: false, isSelf: true };
     const markup = await profilePage();
     expect(text(markup)).toContain("Edit profile");
-    expect(markup).toMatch(/data-change-photo/);
-    expect(markup).toMatch(/<input type="file" accept="image\/png,image\/jpeg,image\/webp"/);
-    expect(text(markup)).toContain("Change photo");
+    // The photo is changed inside Edit profile. Nothing on the profile itself picks a file.
+    expect(markup).not.toMatch(/data-change-photo/);
+    expect(markup).not.toMatch(/type="file"/);
+    expect(text(markup)).not.toContain("Change photo");
     // No Follow or Tip on yourself.
     expect(text(markup)).not.toMatch(/\bFollow\b/);
     expect(text(markup)).not.toMatch(/\bTip\b/);
